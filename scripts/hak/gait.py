@@ -49,7 +49,6 @@ class Plant:
     clear: float = 4                                # the sole's height over the floor on its way here
     swivel: tuple = ((0, 0),)                       # ((second, degrees), ...): how far it has turned from yaw, about its ball, while it carries him. The ankle goes round with it: 20 degrees move it 5 cm
     heel: tuple = ((0, 0),)                         # ((second, degrees), ...): how far the heel is up while the ball stays down: the rear foot of a lunge, 25-45
-    air: float = None                               # the foot's pitch halfway to here. A foot hangs from its shin: the more the knee folds the more its toes point down, 35-45 in a fast step. Default: nearly level
 
 
 class _Balance:
@@ -287,7 +286,7 @@ class Stand(_Balance):
             way = p1[1] - p0[1]
             v1 = v1 + ARRIVE * way * [1, 0, 1] / max(np.linalg.norm(way), 1e-6)
             x, z = (hermite5(k, T, p0[1][j], v0[j], 0, p1[1][j], v1[j], 0) for j in (0, 2))
-            pit = _even(pchip([0, .16, .5, .8, 1], [q0[1], q0[1] + w0 * T * .06, .45 * q0[1] + .3 * q1[1] if b.air is None else b.air, .9 * q1[1] + .1 * (q0[1] if b.air is None else b.air), q1[1]], k), t[air] - a.off, T, (q0[1], w0), (q1[1], (q1[2] - q1[1]) / dt), .025)
+            pit = _even(pchip([0, .16, .5, .8, 1], [q0[1], q0[1] + w0 * T * .06, .45 * q0[1] + .3 * q1[1], .9 * q1[1] + .1 * q0[1], q1[1]], k), t[air] - a.off, T, (q0[1], w0), (q1[1], (q1[2] - q1[1]) / dt), .025)
             tip = pit + (c0[1] - q0[1]) * (1 - smooth(k / .35)) + (c1[1] - q1[1]) * smooth((k - .55) / .45)
             low = np.array([self._lowest(p, c) for p, c in zip(pit, tip)])
             u, fall = np.clip((k - .55) / .45, 0, 1), LAND * T * .45 / b.clear

@@ -6,7 +6,6 @@ Each is one file that writes a `.npz` clip; the GIF beside it is that clip on th
 |---|---|---|
 | `first_clip/punch.py` | the smallest whole clip; copy this | 1.6 |
 | `walk/walk.py` | a loop from footsteps; `--mood calm, brisk, heavy`, `--beat --stride --width --swing` | 1.2 |
-| `ways/ways.py` | eight directions, standing and crouched, `--way left, back_right, crouch_forward, ...`: one beat, so a game can blend them | .7-1.2 |
 | `run/run.py` | a loop with real flight | .66 |
 | `sword_combo/sword_combo.py` | two cuts that chain, moving goals, sword in one hand, free arm | 2.8 |
 | `cut_thrust/cut_thrust.py` | a steep cut, then a lunging thrust, one-handed heavy sword; by an agent who knew only this kit | 3.6 |

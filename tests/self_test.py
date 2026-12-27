@@ -70,11 +70,12 @@ if wanted("walk"):
     for mood in ("brisk", "heavy"):
         if run(f"write a {mood} walk", python, script("examples", "walk", "walk.py"), rig, o(f"walk_{mood}.npz"), "--mood", mood, "--fps", "60"):
             run(f"check it, knees too", python, script("scripts", "tools", "check.py"), o(f"walk_{mood}.npz"), "--rig", rig, "--walk")
-if wanted("ways"):
-    ways = [low + w for low in ("", "crouch_") for w in ("forward", "forward_left", "left", "back_left", "back", "back_right", "right", "forward_right")]
-    together([(f"write {w}", python, script("examples", "ways", "ways.py"), rig, o(f"way_{w}.npz"), "--way", w) for w in ways])
-    together([(f"check {w}", python, script("scripts", "tools", "check.py"), o(f"way_{w}.npz"), "--rig", rig) for w in ways])
-    run("all ways land on one beat", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak import checks; from hak.clip import Clip; L = [checks.landings(Clip.load(f)) for f in {[o(f'way_{w}.npz') for w in ways]!r}]; print(L); assert all(len(x['l']) == len(x['r']) == 1 and min(x['l'][0], 1 - x['l'][0]) < .03 and abs(x['r'][0] - .5) < .03 for x in L)")
+if wanted("walk"):                                                 # twelve walks a director threw out though every other check passed them; each must fail for its legs, and the good ones may not
+    rejected = sorted(glob.glob(script("tests", "rejected_walks", "*.npz")))
+    good = [o(f"{n}.npz") for n in ("walk", "walk_brisk", "walk_heavy", "run") if os.path.exists(o(f"{n}.npz"))]
+    run("legs that whip are seen", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak import checks; from hak.clip import Clip; whips = lambda f: any(v > most for _, v, most in checks.leg_swing(Clip.load(f))); assert len({rejected!r}) == 12 and all(map(whips, {rejected!r})) and not any(map(whips, {good!r}))")
+    run("and the checker says so unasked", python, script("scripts", "tools", "check.py"), rejected[0], "--rig", rig, must_fail=True)
+    run("clips land on one beat", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak import checks; from hak.clip import Clip; assert all(checks.landings(Clip.load(f)) == dict(l=[0.], r=[.5]) for f in {rejected!r})")
 if wanted("walk"):
     run("the walk pushes off", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak import checks; from hak.clip import Clip; w = checks.walk(Clip.load({o('walk.npz')!r})); assert all(v > 50 for n, v in w.items() if 'toes leave' in n) and all(v < 35 for n, v in w.items() if 'other heel' in n) and sum('toes leave' in n for n in w) == 2, w")
 if wanted("walk"):

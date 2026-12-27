@@ -157,6 +157,10 @@ def main():
             still = np.linalg.norm(c.at[-1] - c.at[-2], axis=-1).max() * c.fps if len(c) > 1 else 0
             if still > 60:
                 explain.append(f"something still moves at {still / 100:.1f} m/s on the last frame")
+        if args.walk or c.loop and np.linalg.norm((c.place("pelvis")[-1] - c.place("pelvis")[0])[[0, 2]]) > 30:      # a loop that travels is a walk or a run, said or not
+            for n, v, most in checks.leg_swing(c):
+                bad += v > most
+                print(f"  {'!! ' * (v > most)}{n}: {v:.0f} (at most {most})" + (": the leg whips. A knee goes up once, no higher than the step needs, and stays up until the foot lands" if v > most else ""))
         if args.walk:
             for n, v in checks.walk(c).items():
                 print(f"    {n:<48}" + (f"{v[0]:.0f} to {v[1]:.0f}" if isinstance(v, tuple) else f"{v:.1f}"))

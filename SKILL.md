@@ -38,7 +38,7 @@ blender -b --factory-startup out/clip.blend --python scripts/blender/render.py -
 | Task | Read | Start from |
 |---|---|---|
 | anything, first time | `references/library.md`, `references/key-poses.md` | `examples/first_clip` |
-| walk, run, idle, turn, stairs | `references/walks-and-idles.md` | `examples/walk`, `examples/ways` (eight directions, crouched too), `examples/run` |
+| walk, run, idle, turn, stairs | `references/walks-and-idles.md` | `examples/walk`, `examples/run` |
 | blow, combo, block, hit frames | `references/swings-and-combos.md`, `references/timing-and-weight.md` | `examples/sword_combo`, `examples/cut_thrust` |
 | both hands on a weapon | the same, and `references/hands-and-grips.md` | `examples/two_handed` |
 | holding, drinking, throwing, casting, bow | `references/hands-and-grips.md` | `examples/first_clip` |
@@ -62,7 +62,7 @@ blender -b --factory-startup out/clip.blend --python scripts/blender/render.py -
 - [ ] Held things are really held (`grip_check.py`): fingers closed round them, and no raised fist with nothing in it.
 - [ ] Every arm was followed by itself through the whole clip, the idle one first: elbow below and beside the shoulder, not in front of the breastbone or out like a wing.
 - [ ] You looked at it from the camera it will be seen by.
-- [ ] A second agent who did not make it has looked (`references/review.md`).
+- [ ] A second agent who did not make it has looked; if it replaces a clip, blind, old against new; a win there is not a pass (`references/review.md`).
 - [ ] The person gets a small looping GIF with it (`render.py --gif`), and hears what was not checked.
 
 ## Rules that save most rounds

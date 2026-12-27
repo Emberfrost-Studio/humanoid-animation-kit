@@ -13,6 +13,14 @@ Whoever made a clip sees what was meant. A second strong agent (or person) who m
 ## Ask
 At least five sides of each clip, every frame of contacts and landings, enlarged before a fault is named. Then, per half second: what is he doing; does it read at a glance; is there wind-up, speed, weight, follow-through; does the blow touch and does the other answer; does anything float, slide, pop, shake or go through something?
 
+## Old or new, blind
+When a clip is to replace another, or there is any good clip of the same thing, a reviewer sees both **before** the person who decides does:
+- the same view, size and speed, called A and B in an order he cannot guess, every picture 1/30 s apart, or the film at normal speed;
+- one question: **which one looks like a real person, and what is wrong with the other?** Not a word about which is new, what it was made for or what was measured;
+- if the old one wins, the new one is not shown to anybody. It goes back to its plan;
+- **if the new one wins, that proves little.** Tried on three pairs from walks a director had thrown out, with strips of 24 pictures 1/30 s apart, a strong reviewer chose the rejected walk twice (80 and 60% sure) and the kept one once. In pictures a high knee reads as a proud stride; at full speed it is a kick. An agent that sees only pictures can stop a clip, never pass it;
+- what passes it: `check.py`, no measure more than a third away from the kept clip without a reason you can name, and then the person who decides, told plainly that no one has seen it at full speed.
+
 ## Ask back
 A short table, worst first: clip, frames, view where it shows, what is wrong, a remedy **in numbers**, whether it shows at full speed, how sure. Then: what is good and must stay; what was *not* looked at; ship or fix.
 

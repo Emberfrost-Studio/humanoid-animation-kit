@@ -193,6 +193,17 @@ def feet(c, rig=None, hit=None):
     return out
 
 
+def leg_swing(c):
+    """(what, value, limit) for legs that whip: how fast the hip swings, deg/s, and how far each knee rises and falls, cm. Meant for walks, crouched walks and runs, at the speed they are played at.
+    The limits lie between twelve walks that a director threw out as "legs going wild" (hip 579-934 on the character he saw; knee 17-25 standing, 38-49 crouched) and ten he kept (up to 545; 12; 32)."""
+    hips = (c.place("thigh_l") + c.place("thigh_r")) / 2
+    leg = np.linalg.norm(c.place("thigh_l")[0] - c.place("calf_l")[0]) + np.linalg.norm(c.place("calf_l")[0] - c.place("foot_l")[0])
+    speed = np.linalg.norm((hips[-1] - hips[0])[[0, 2]]) / (len(c) - 1) * c.fps
+    rise = 35 if hips[:, 1].mean() < .8 * leg else 30 if speed > 300 else 14              # crouched, a run, a walk
+    out = [("hip swings, deg/s", max(float(v.max()) for (j, _), v in turn_speeds(c).items() if j == "hip"), 560)]
+    return out + [(f"{n} knee rises, cm", float(np.ptp(c.place(f"calf_{s}")[:, 1])), rise) for s, n in (("l", "left"), ("r", "right"))]
+
+
 def landings(c):
     """{foot: [shares of the clip, 0-1, at which it comes down]}. Clips that a game blends must land each foot at the same share, or the mix slides both feet and sounds off the beat."""
     out = {}
