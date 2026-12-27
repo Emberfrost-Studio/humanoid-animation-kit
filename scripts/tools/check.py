@@ -1,7 +1,7 @@
 """Prints everything hak/checks.py can say about clips, and fails (exit code 1) when something is beyond a real body.
 
     python check.py clip.npz [more.npz] [--rig rig.json] [--walk] [--hit .55-.70] [--every] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper] [--speed 1.5] [--ends idle.npz]
-Any Python 3.10+ with numpy; Blender brings one: <blender>/<version>/python/bin/python. --hit: a time in which he is thrown about; joints may be whipped faster then.
+Any Python 3.10+ with numpy; Blender brings one: <blender>/<version>/python/bin/python. --hit: a time in which he is thrown about, or several (1.0-1.2,2.8-4); joints may be whipped faster then, and points may jump.
 --partner: a second person in the same space: how near the two bodies come (under 0 they are inside each other).
 --like: a clip people approved: joints fail only where they go further than it does. For a game's blows, whose wrists may do more than real ones.
 --eye: a game's camera, ahead,up in metres from the head bone: how straight each blow runs across the player's screen.
@@ -57,7 +57,7 @@ def main():
     like = checks.furthest(Clip.load(args.like)) if args.like else None
     for path in args.clips:
         c = Clip.load(path).played(args.speed)
-        hit = tuple(float(x) for x in args.hit.split("-")) if args.hit else None
+        hit = [tuple(float(x) for x in r.split("-")) for r in args.hit.split(",")] if args.hit else None
         rows = checks.joint_report(c, hit, args.every, like)
         legs = ("hip", "knee", "ankle", "left foot", "right foot") if args.upper else ()
         rows = [x for x in rows if not legs or not x[1].startswith(legs)]
@@ -72,7 +72,12 @@ def main():
             print(f"    {n:<14}{m['fastest']:6.1f} at {m['when']:.2f} s ({m['metres']:.1f} m/s)   change {m['jump']:5.1f} at {m['jumps_at']:.2f} s")
         pops = [x for x in checks.pops(c, hit) if not legs or not x[0].startswith(legs)]
         print("  pops: " + (", ".join(f"{n} {t:.2f} s ({v:.1f} cm)" for n, t, v in pops) or "none"))
-        explain += [f"{len(pops)} pops"] if pops else []
+        blows = [s for n, s in c.events.items() if n.startswith("hit")]
+        jumps = [x for x in pops if "foot" not in x[0] and not any(abs(x[1] - s) < .1 for s in blows)]        # a foot may be flung in a step, and a blow may jolt
+        bad += len(jumps)
+        if jumps:
+            print("  !! " + ", ".join(f"the {n} jumps at {t:.2f} s" for n, t, _ in jumps) + ": start earlier and arrive softer. If something strikes him there, say so with --hit")
+        explain += [f"{len(pops) - len(jumps)} pops"] if len(pops) > len(jumps) else []
         caught = [x for x in checks.hitches(c, hit) if x[0] not in legs]
         print("  joints that stutter: " + (", ".join(f"{dict(l='left', r='right')[s]} {j} {t:.2f} s ({v:.0f} deg/s lost and got back)" for j, s, t, v in caught[:8]) or "none"))
         if args.walk:                                              # nothing hits him in a walk: his knees have no excuse

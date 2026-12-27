@@ -71,6 +71,13 @@ popped = lambda c: [r for r in checks.run_outs(c) if min(r[2].values()) > .5]
 assert popped(arm) and not popped(combo) and not popped(heavy), "run_outs"
 assert all(r[3] < 3 for r in checks.run_outs(heavy)) and len(checks.run_outs(heavy)) == 2, "both fists stay on the handle"
 
+# a hand that jumps for a frame: a fault, unless something strikes him there
+jump = copy.deepcopy(combo)
+k = round(2.4 * jump.fps)
+jump.at[k:, jump.parts.index("hand_l")] += 4
+seen = lambda **how: [x for x in checks.pops(jump, **how) if x[0] == "left hand"]
+assert seen() and not seen(hit=[(.1, .2), (2.3, 2.5)]) and seen(hit=[(.1, .2)]), "pops and the times of blows"
+
 # played twice as fast: half the frames, twice the speed, the same poses at both ends
 fast, tip = combo.played(2), next(n for n in checks.tips(combo) if n.endswith(" tip"))
 assert abs(len(fast) - len(combo) / 2) <= 1 and abs(checks.motion(fast)[tip]["metres"] / checks.motion(combo)[tip]["metres"] - 2) < .15, "played"

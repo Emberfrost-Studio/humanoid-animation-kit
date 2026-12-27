@@ -101,9 +101,9 @@ if wanted("throw") and run("write throw", python, script("examples", "throw", "t
     run("check attacker", python, script("scripts", "tools", "check.py"), o("throw_attacker.npz"), "--rig", rig, "--partner", o("throw_victim.npz"))
     run("check victim", python, script("scripts", "tools", "check.py"), o("throw_victim.npz"), "--rig", rig, "--hit", ".6-4.2")
 if wanted("duel") and run("write duel", python, script("examples", "duel", "duel.py"), rig, script("examples", "duel", "axe_fighter.npz"), o("swordsman.npz")):
-    run("check swordsman", python, script("scripts", "tools", "check.py"), o("swordsman.npz"), "--rig", rig, "--hit", "3.8-5.2", "--partner", script("examples", "duel", "axe_fighter.npz"))
+    run("check swordsman", python, script("scripts", "tools", "check.py"), o("swordsman.npz"), "--rig", rig, "--hit", "1.02-1.22,1.9-2.3,3.8-5.2", "--partner", script("examples", "duel", "axe_fighter.npz"))
 if wanted("film"):
-    together([("check " + os.path.basename(f)[:-4], python, script("scripts", "tools", "check.py"), f, "--rig", rig) for f in sorted(glob.glob(script("examples", "film", "*.npz")))])
+    together([("check " + os.path.basename(f)[:-4], python, script("scripts", "tools", "check.py"), f, "--rig", rig, *(("--hit", "4.75-5") if "axe_to_shoulder" in f else ())) for f in sorted(glob.glob(script("examples", "film", "*.npz")))])      # the haft lands on his shoulder
 if wanted("upper") and run("upper body only, two hands", python, script("tests", "upper_body.py"), rig, o("upper.npz")):
     blender("bake it", "bake.py", "--out", o("upper.blend"), "--actor", f"{box},{rig},{o('upper.npz')}")
     blender("a game's own camera", "render.py", out, "--rig", rig, "--name", "upper", "--views", "eyes,front", "--eye", ".02,.07", "--fov", "80", "--every", "12", "--size", "200", on=o("upper.blend"))

@@ -70,12 +70,17 @@ def furthest(c):
     return out
 
 
+def struck(hit, t):
+    """Is second t (a number or a row) inside one of the times [(from, to), ...] in which he is thrown about?"""
+    return np.any([(np.asarray(t) >= a) & (np.asarray(t) <= b) for a, b in hit or [(1, 0)]], axis=0)
+
+
 def joint_report(c, hit=None, every=False, like=None):
     """[(hard?, text)]. hit: (from, to) seconds in which something throws him about; his joints may be whipped faster then. like: furthest() of a clip people approved: only what goes further than that is hard.
     A game's blow may ask more of a wrist than a real one gives, but there is a point where it looks insane, and an approved clip says where."""
     like = like or {}
     over = 3                                                       # a strike may pass a limit by this much for a moment; more is hard
-    calm = np.ones(len(c), bool) if hit is None else (c.t < hit[0]) | (c.t > hit[1])
+    calm = ~struck(hit, c.t)
     rows = []
     for (_, s), ways in joints(c).items():
         for way, v in ways.items():
@@ -126,7 +131,7 @@ def pops(c, hit=None, ratio=6, least=1.0):
     for n, x in tips(c).items():
         a = np.linalg.norm(np.diff(x, 2, axis=0), axis=1)
         for i in range(len(a)):
-            if hit and hit[0] <= (i + 1) / c.fps <= hit[1]:
+            if struck(hit, (i + 1) / c.fps):
                 continue
             near = np.r_[a[max(0, i - 4):max(0, i - 1)], a[i + 2:i + 5]]
             if a[i] > least and len(near) and a[i] > ratio * max(np.median(a), 1e-3) and a[i] > 3 * max(near.mean(), .05):
@@ -157,7 +162,7 @@ def hitches(c, hit=None, least=40, within=.14):
             a, b = turns[i], turns[i + 1]
             at = ((a + b) / 2 + .5 - first) / c.fps
             turned = v[a] * v[b] < 0 and max(abs(x[a + 1:b + 2] - x[a]).max(), abs(x[turns[i - 1]:b + 2] - x[b]).max()) > 6      # it really goes the other way, like a runner's knee as he lands
-            if size[i] >= least and not turned and (b - a) / c.fps <= within and 0 <= at < (len(c) - c.loop) / c.fps and not (hit and hit[0] <= at <= hit[1]):
+            if size[i] >= least and not turned and (b - a) / c.fps <= within and 0 <= at < (len(c) - c.loop) / c.fps and not struck(hit, at):
                 out.append((joint, s, at, float(size[i])))
             del turns[i:i + 2]
     return sorted(out, key=lambda r: -r[3])
@@ -175,7 +180,7 @@ def feet(c, rig=None, hit=None):
         on = np.flatnonzero(down)
         for r in np.split(on, np.flatnonzero(np.diff(on) > 1) + 1) if len(on) else []:
             # a rolling foot turns about its toes or its heel; the ball is the point that may not move while both sole ends are down
-            flat_ = [i for i in r if abs(A[i][1, 1]) < .06 and not (hit and hit[0] <= i / c.fps <= hit[1])]
+            flat_ = [i for i in r if abs(A[i][1, 1]) < .06 and not struck(hit, i / c.fps)]
             if len(flat_) > 1:
                 far = np.linalg.norm((toe[flat_] - toe[flat_[0]])[:, [0, 2]], axis=1).max()
                 if far > slide:
