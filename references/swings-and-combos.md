@@ -4,6 +4,8 @@ Worked examples: `examples/sword_combo/sword_combo.py` (two cuts), `examples/cut
 
 ## The path
 - **The weapon's head travels one curve that never goes back along itself.** The wind-up is an unbroken curve that ends as the strike, and **each follow-through is the first half of the next wind-up**. A head that returns along its own line reads as a machine. No time for a loop? A short curved lift does it. Look at the path with `render.py --trail` from the front and the side: no cusps.
+- **Between two hits the head rests once.** Separate keys for the run-out, the lift and the cock each brake it, and people see "a choppy axe head". Write the way from the hit to the back as one list of points (haft angles and fist together), then let the clock follow the speed: `curves.run_out()` starts at the hit's speed and only falls; the last .2 s are a slow creep. Do the same for the first wind-up out of the idle. `check.py` names every rest when there is more than one.
+- Haft angle, fist and the weapon's own turn share that one clock. The fist goes round later than the weapon (about half way when the weapon is at two thirds), or the far arm is not long enough just after the hit.
 - Think in weapon, not hand: where the hitting point is and which way the weapon points. The arm follows.
 - A downward cut is loaded behind the body. The hang is its highest point.
 - **Diagonal or downward cuts** end at hip height with the blade forward and slightly down. Ending at shoulder height bends the wrist 90 deg.
@@ -15,6 +17,8 @@ Worked examples: `examples/sword_combo/sword_combo.py` (two cuts), `examples/cut
 **Both elbows point out to their own side in every frame, not only at the hit.** This is the fault people name first and most often: "the elbows go inside him". Every joint can be within its limits and the solver content while an elbow folds in before the chest.
 - Measure the elbow's turn about the line from shoulder to wrist: 0 hangs, + is out, 180 is up. Keep 45-110; `check.py` prints it for both arms ("elbows' side") and fails two hands on one handle under -10 or over 155.
 - Key it: `p.elbow_out(side, wrist, degrees)` as the arm's `elbow` goal, all the time. Wrist limits come second to it.
+- After an overhead the arms are nearly straight and the elbows can no longer open: the fists lie one behind the other and the forearms run into each other. Bring the lower fist to its own side of the body's middle and let the haft turn 15-20 deg the other way in the .2 s after the hit: 7 cm between the bones become 12-15.
+- Armour is 5-6 cm thick round a forearm: 11 cm between the bones, and 18 cm from the spine's line to the elbow half of an upper arm that lies across the chest.
 - Where the forearms cross (the axe carried round to the far side), lift the upper arm's elbow to 75-95 and hang the lower one at 45-50: 5-7 cm stay between the bones. Less and one arm goes through the other.
 - **An overhead with a long haft**: both fists over the head and a hand's width ahead of it, both elbows open 95-115, the haft hanging down behind, the chest leaning back 12-18 deg, then folding forward 20-28 into the blow. It needs about .3 s more than a wind-up by the shoulder. A haft over the middle of the head goes through a helmet's crest: hold the fists 4-10 cm to the side.
 
@@ -55,6 +59,7 @@ Example: `examples/two_handed/heavy_blow.py`. In the library: `both=("r", "l", s
 - Write **the weapon**: where the leading fist is and where the haft points. The second hand is a distance along the haft, never a second free goal.
 - The grip may turn about the haft, and the haft may lie aslant in the palm (a direction such as `(.4, .92, 0)` in the hand's own axes, about 20 deg). This alone removes most broken wrists.
 - Give both arms `edge=` (how the edge looks in each hand's own axes), or each fist turns the haft for itself: 20 degrees apart were measured. `open=30` keeps a blow at full reach from snapping the elbow straight; the collar bones then bring the rest.
+- A hand that slides along the haft keeps its fingers closed. Opened by only 20 degrees it reads as a grip that lets go.
 - The hands cross the body with the weapon and are fastest at the hit (4 m/s and more). Hands that stand still there make 20 m/s of a head that should do 30.
 - The free hand may slide along the haft: .34 m from the other in normal swings, nearly together in an overhead with a long axe.
 - Too near is as impossible as too far: fists about 45 cm ahead of the shoulders at hip height.

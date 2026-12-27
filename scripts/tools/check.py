@@ -94,6 +94,9 @@ def main():
             if row["peak against wind-up"] < 4 or max(abs(row[k]) for k in ("weapon peaks, s after the hit", "hand peaks", "chest peaks")) > .11:
                 explain.append(f"{n}: weak wind-up, or a peak far from the hit")
             print(f"  {n}: " + ", ".join(f"{k} {v:.2f}" if abs(v) < 1 else f"{k} {v:.1f}" for k, v in row.items()))
+        for a, b, rests in checks.restarts(c):
+            explain.append(f"the weapon's head stops and starts between {a:.2f} and {b:.2f} s")
+            print("  the weapon's head slows down and is pushed on again at " + ", ".join(f"{s:.2f} s ({v:.1f} m/s)" for s, v in rests) + ": one rest between two hits is enough")
         r = checks.rest_share(c)
         print(f"  hands slower than .5 m/s against the chest: left {r['l']:.0%}, right {r['r']:.0%} of the time")
         if c.loop:

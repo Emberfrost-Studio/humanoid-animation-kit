@@ -73,6 +73,9 @@ if wanted("walk"):
 if wanted("heavy"):
     look = f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak.checks import inward_elbows as e; from hak.clip import Clip; bad = lambda p: any(w for *_, w in e(Clip.load(p)).values()); "
     run("an elbow that folds in is seen", python, "-B", "-c", look + f"assert bad({script('tests', 'inward_elbow.npz')!r}) and not bad({o('heavy.npz')!r})")
+if wanted("combo") and wanted("thrust"):
+    run("a weapon that stops and starts is seen", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak.checks import restarts as r; from hak.clip import Clip; assert r(Clip.load({o('thrust.npz')!r})) and not r(Clip.load({o('combo.npz')!r}))")
+    run("a run-out only gets slower", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); import numpy as np; from hak.curves import clock, run_out, RATE; d = run_out(clock(1, 2.3), 1.05, 2.15, 4.2, 26.); v = np.diff(d) * RATE; assert abs(d[-1] - 4.2) < 1e-6 and v.max() < 26.1 and (np.diff(v[7:]) < 1e-6).all()")
 if wanted("combo"):
     blender("an arm before the ribs is free", "touch.py", "--rig", rig, "--need", "0", "--every", "4", "--around", on=o("combo.blend"))
     blender("grip", "grip_check.py", out, "--rig", rig, "--prop", "sword", "--hand", "r", "--frame", "40", on=o("combo.blend"))

@@ -14,6 +14,7 @@ Cheapest first: numbers (a second), sheets (seconds), moving pictures, the engin
 | open hands on a handle | none (fails) | `p.fingers(side, (0, "grip", 0))`; close .15 s before it takes hold |
 | pops | none, or explained: an impact, a foot swung in a brisk walk (up to 4.5 cm) | a key too many, a straight arm, a foot that lifts too fast |
 | joints that stutter | none in a walk (`--walk` fails on a knee over 40 deg/s); in a blow, only at the hit or as a foot lands | the ankle's height taken from the lowest point of the foot; hips that hit the end of a leg; two keys fighting |
+| the weapon's head slows down and is pushed on again | one rest between two hits; an overhead or a thrust after a cut may need its own lift | separate keys for run-out, lift and cock: one path and `curves.run_out()`, see swings-and-combos.md |
 | foot creeps | under .3 cm (fails at 1) | plant edges, swivel about the wrong point |
 | under the floor | under .5 cm (fails at 1) | |
 | hit: peak against wind-up | 5-7 | timing-and-weight.md |

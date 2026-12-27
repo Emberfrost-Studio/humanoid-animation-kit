@@ -93,6 +93,21 @@ def loop_key(t, period, soft, *marks):
     return key(t, soft, *many)
 
 
+def run_out(t, start, stop, length, speed, quick=.075, slow=.42):
+    """How far something has gone that passes `start` at `speed` and only ever gets slower, until it rests at `stop`: from a hit through the follow-through into the next wind-up without a second push.
+    Take the way as a list of points with their length along it, and read it at this distance: np.interp(run_out(...), along, x). length and speed in the same unit of length."""
+    f = np.linspace(0, stop - start, 4001)
+    end = 1 - smooth((f / f[-1] - .8) / .2)
+    a, b = np.exp(-f / quick) * end, np.exp(-(f / slow) ** 1.3) * end
+    area = lambda y: float(((y[1:] + y[:-1]) / 2 * np.diff(f)).sum())
+    share = (length / speed - area(b)) / (area(a) - area(b))
+    if not 0 <= share <= 1:
+        raise ValueError(f"a way of {length:.2f} does not fit {speed:.1f} a second falling to rest in {stop - start:.2f} s: between {speed * area(a):.2f} and {speed * area(b):.2f} does")
+    v = share * a + (1 - share) * b
+    gone = np.concatenate([[0], np.cumsum((v[1:] + v[:-1]) / 2 * np.diff(f))])
+    return np.interp(np.asarray(t, float) - start, f, gone * length / gone[-1])
+
+
 def pulse(t, second, much, wide=.012):
     """`much` at one second and almost nothing elsewhere: "exactly here at exactly this time"."""
     return much * np.exp(-.5 * ((np.asarray(t) - second) / wide) ** 2)

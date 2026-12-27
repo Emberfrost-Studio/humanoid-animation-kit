@@ -80,10 +80,11 @@ def joint_report(c, hit=None, every=False):
 
 
 def tips(c):
-    """The points whose motion people watch: {name: (frame, 3)}; a held weapon's far end with them."""
+    """The points whose motion people watch: {name: (frame, 3)}; a held weapon's far end with them ("double axe" counts as an axe)."""
     out = {n: c.place(b) for n, b in (("head", "head"), ("hips", "pelvis"), ("left hand", "hand_l"), ("right hand", "hand_r"), ("left foot", "foot_l"), ("right foot", "foot_r"))}
     for n, p in c.props.items():
-        out[n + (" tip" if p["kind"] in ("sword", "axe", "mace", "staff") else "")] = p["at"] + (p["R"][:, :, 1] * p["size"][0] if p["kind"] in ("sword", "axe", "mace", "staff") else 0)
+        long = p["kind"].endswith(("sword", "axe", "mace", "staff"))
+        out[n + (" tip" if long else "")] = p["at"] + (p["R"][:, :, 1] * p["size"][0] if long else 0)
     return out
 
 
@@ -271,6 +272,31 @@ def blows(c):
         for f, word in (("l", "left"), ("r", "right")):
             row[f"{word} knee bent, deg"] = J["knee", f]["knee, bent"][i]
         out.append((n, {**row, "arm's length at the hit, %": 100 * np.linalg.norm(c.place(f"hand_{s_}") - c.place(f"upperarm_{s_}"), axis=1)[i] / (np.linalg.norm(c.place(f"forearm_{s_}")[i] - c.place(f"upperarm_{s_}")[i]) + np.linalg.norm(c.place(f"hand_{s_}")[i] - c.place(f"forearm_{s_}")[i]))}))
+    return out
+
+
+def restarts(c, least=.7, slow=6.):
+    """Between two hits the weapon's head may come to rest once. [(first hit, second hit, [(second, m/s) of every slowest point])] where it slows down and is pushed on again, by at least `least` m/s, more than once. Above `slow` m/s it is no rest."""
+    x = tips(c); weapon = next((n for n in x if n.endswith(" tip")), None)
+    hits = sorted(s for n, s in c.events.items() if n.startswith("hit"))
+    if not weapon:
+        return []
+    v = np.linalg.norm(np.gradient(x[weapon], axis=0), axis=1) * c.fps / 100
+    out = []
+    for a, b in zip(hits, hits[1:]):
+        rests, low, high, falling = [], None, v[round(a * c.fps)], True
+        for i in range(round(a * c.fps), round(b * c.fps) + 1):
+            if falling:
+                low = i if low is None or v[i] < v[low] else low
+                if v[i] > v[low] + least:
+                    rests += [(low / c.fps, float(v[low]))] if v[low] < slow else []
+                    falling, high = False, v[i]
+            else:
+                high = max(high, v[i])
+                if v[i] < high - least:
+                    falling, low = True, i
+        if len(rests) > 1:
+            out.append((a, b, rests))
     return out
 
 
