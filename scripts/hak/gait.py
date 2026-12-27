@@ -438,15 +438,28 @@ def striding(pace):
     return {"l": leg, "r": leg}
 
 
+def retreating(pace):
+    """The manner of walking backward for Stride() with ahead below 0, at `pace` legs a second. Not the walk ahead played in reverse: the toes reach back and land first, the heel comes down, and the foot leaves over its heel."""
+    mix = lambda *v: float(np.interp(pace, (.8, 1.9), v))
+    wave = lambda a, b: [(q / 8, a * math.cos(math.pi * q / 4) + b * math.sin(math.pi * q / 4)) for q in range(8)]
+    lifts = mix(.56, .49)
+    leg = {"thigh ahead": [(0, mix(4, -21.5)), (mix(.28, .2), mix(14, 6)), (lifts, mix(24, 28.5)), (.69, mix(23, 26.5))],                                                       # lands behind, under him, leaves in front
+           "knee bent": [(0, mix(30, 25)), (.14, mix(27, 23.5)), (.39, mix(17, 23)), (lifts, mix(14, 9)), (.79, mix(50, 68))],
+           "foot toes down": [(0, mix(18, 18.5)), (.12, 3), (.28, 0), (.42, 0), (lifts + .03, mix(-9, -16.5)), (.8, mix(16, 24)), (.92, mix(27, 48))],                            # the ball lands, the heel comes down, he leaves over the heel
+           "hips turned ahead": wave(mix(-2.5, -4), -1), "hips dropped": wave(0, mix(-1., -1.6)), "hips toward": wave(0, mix(2., .3)),
+           "lifts": lifts, "lands": .5, "wide": 8., "out": 6.}
+    return {"l": leg, "r": leg}
+
+
 class Stride:
     """A steady walk from the JOINTS: hip, knee and foot follow their own curves over the step, as people's do; planted feet are planted, and the hips ride as high as the standing knee's bend asks for.
     Walk() above plans the foot and leaves the knee to follow: fine for stops and odd steps, but a quick or low walk kicks its knees up that way.
     manner: {"l": {...}, "r": {...}}, for each leg marks (share of its step, value) over one step from its contact, for "thigh ahead", "knee bent", "foot toes down", "hips turned ahead", "hips dropped" (degrees),
-    "hips toward" (cm), and numbers "lifts" (share of the step at which the foot leaves), "wide" (cm from the middle line to the ankle), "out" (toe-out), "lands" (how much of its way under him the planted foot has ahead of the hips, .4-.5; without it the curves say). cycle: seconds for two steps. ahead, left: cm a second."""
+    "hips toward" (cm), and numbers "lifts" (share of the step at which the foot leaves), "wide" (cm from the middle line to the ankle), "out" (toe-out), "lands" (how much of its way under him the planted foot has ahead of the hips, .4-.5; without it the curves say). cycle: seconds for two steps. ahead, left: cm a second, as the hips see it. face: degrees to turn hips, legs and way to the left: a sidestep is a walk ahead with the hips turned most of the way under a chest that still looks ahead."""
 
     set_height, foot_turn, _joints, _hip, _hip_at = Run.set_height, _Balance.foot_turn, Run._joints, Run._hip, Run._hip_at
 
-    def __init__(self, rig, t, manner, cycle, ahead, left=0., first=0., clear=1.2, least=4.):
+    def __init__(self, rig, t, manner, cycle, ahead, left=0., first=0., clear=1.2, least=4., face=0.):
         self.rig, self.t, self.manner, self.cycle, self.clear = rig, t, manner, cycle, clear
         self.HIP = rig.pivot["thigh_l"] - rig.pivot["pelvis"]
         self.start = {"l": first, "r": first + cycle / 2}
@@ -478,6 +491,12 @@ class Stride:
         self.pelvis, self.com = self.base.copy(), self.base[:, [0, 2]]
         self.miss, self.hoist = np.zeros((2, 2)), 0.                        # degrees (leaving, landing; thigh, knee) between the marks and what the planted foot makes of the leg: over 8 in a quick walk or 15 in a stroll the swing is visibly bent to fit, so change the marks; cm the foot had to be lifted clear
         self.foot = {f: self._foot(f, stand[f]) for f in "lr"}
+        if face:                                                            # hips, legs and way turned as one
+            self.hips[:, 0] += face
+            self.base = self.base @ ry(face).T
+            self.pelvis, self.com = self.base.copy(), self.base[:, [0, 2]]
+            for d in self.foot.values():
+                d["ankle"], d["yaw"] = d["ankle"] @ ry(face).T, d["yaw"] + face
 
     def _rolls(self, f, own):
         """(ankle from the point under the flat ankle, pitch, toes) of a foot on the floor: heel, sole or ball carries it, whichever its pitch says, landing or leaving."""
@@ -530,6 +549,8 @@ class Stride:
             thigh, knee = (ring(m[c], own) + hermite5(k, T, J0[i], W0[i], 0, J1[i], W1[i], 0) for i, c in enumerate(("thigh ahead", "knee bent")))
             knee = np.maximum(knee, 3)
             cap[air] = pitch[air] + (d["cap"][air[0]] - pitch[air[0]]) * (1 - smooth(k / .3)) if pitch[air[0]] > 0 else pitch[air]
+            if self._rolls(f, np.zeros(1))[1][0] > 0:                         # he lands on the ball: the toes lie flat by then
+                cap[air] *= 1 - smooth((k - .6) / .4)
             for j, q in enumerate(air):
                 h, a, c = self._hip(f, q), math.radians(thigh[j]), math.radians(thigh[j] - knee[j])
                 level = smooth(k[j]) * (A1[0] - A0[0]) + A0[0] - h[0]

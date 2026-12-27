@@ -554,7 +554,7 @@ def loose(c):
     """[(what, value, least, unit)] for the free arms of a walk: how far the hand turns against its forearm in the direction of the swing, as a share of the forearm's own swing (3-6 %: upper arm, forearm and hand are one stiff
     piece), and how much the two elbows differ (exact mirrors look like a machine). Nothing for arms that hold something or hardly swing."""
     c = c.repeated(2) if c.loop else c
-    go = norm((c.place("pelvis")[-1] - c.place("pelvis")[0]) * [1, 0, 1])
+    go = norm(c.axes("chest")[..., 2].mean(0) * [1, 0, 1])                    # arms swing with the chest, whichever way he walks
     ahead = lambda v: np.degrees(np.unwrap(np.arctan2(v @ go, -v[:, 1])))
     held, share, bent = "".join(p["hand"] for p in c.props.values()), [], []
     for s in "lr":
@@ -606,7 +606,7 @@ def walk(c):
         if len(c.down) < 2:
             break
         off, on = np.flatnonzero(c.down[s][:-1] & ~c.down[s][1:]), np.flatnonzero(~c.down[q][:-1] & c.down[q][1:]) + 1
-        if len(off):
+        if len(off) and face.mean(0) @ ahead > 0:                   # walking backward he leaves over the heel
             out[f"{n} heel up as its toes leave, deg"] = float(-np.degrees(np.arcsin(np.clip(c.axes(f"foot_{s}")[off, 1, 1], -1, 1))).min())
         if len(on):
             out[f"{n} knee as the other heel lands, deg"] = float(J["knee", s]["knee, bent"][on].max())

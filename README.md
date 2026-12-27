@@ -43,7 +43,7 @@ makes a plain test humanoid, writes every example, checks, exports and films it.
 | `examples/`, `rigs/`, `tests/` | clips with source and GIF, finished film performances, bone maps, self test |
 
 ## Limits
-Walks only go forward: sideways, backward, diagonal and crouched ones were tried and are not good enough yet ([why](references/walks-and-idles.md)). Human proportions and joints; level floor; no faces; no motion capture import (finished clips on your own skeleton can be read back and checked). Unity: one walk brought in and compared bone by bone, by hand, not by the self test ([references/unity.md](references/unity.md)). Not tested yet: Unreal, Godot, macOS, Linux. Export: [references/export-and-engines.md](references/export-and-engines.md).
+Sideways and backward walks are new and set for one quick pace; crouched ones were tried and are not good enough yet ([why](references/walks-and-idles.md)). Human proportions and joints; level floor; no faces; no motion capture import (finished clips on your own skeleton can be read back and checked). Unity: one walk brought in and compared bone by bone, by hand, not by the self test ([references/unity.md](references/unity.md)). Not tested yet: Unreal, Godot, macOS, Linux. Export: [references/export-and-engines.md](references/export-and-engines.md).
 
 ## Licence
 [MIT](LICENSE), code, text and example motion. The scripts in `scripts/blender` use Blender's Python interface, which is GPL; MIT is compatible with it, and what you export is yours.

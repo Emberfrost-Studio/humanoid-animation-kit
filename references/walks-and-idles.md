@@ -41,8 +41,16 @@ Examples: `examples/walk/stride.py` (a steady walk at any pace), `examples/walk/
 - weight: hips fall about 6 cm at 2.5 m/s, lowest a tenth of the step after the foot lands. At 4 he floats;
 - shoulders that hang (`--hang`): from a rig's rest pose they sit high and pulled back, and he looks stiff. Both dip about 1.5 cm as he lands.
 
-## Sideways, backward, crouched: not solved here
-The kit walks and runs **forward**. One set of sixteen ways (forward, sideways, back, diagonal, standing and crouched) was made with it, passed every check there was, and was thrown out whole: "legs are going wild". The clips are kept in `tests/rejected_walks` so that the checker goes on catching them.
+## Sideways and backward
+`stride.py --way 90` (left), `-90`, `180`; diagonals ahead `--way 45`.
+- **A sidestep is a walk ahead under a chest that looks elsewhere.** The hips turn three quarters of the way to where he goes (68 of 90 deg), the legs walk nearly ahead, and only the trunk is twisted. With the hips turned less than about 60 deg the feet cross in front of each other and the thighs kick out.
+- That twist, 70-80 deg between hips and chest, is more than a body has (55), so `check.py` fails the clip on "back, turned" and is right. A game that pins the chest to the aim shows it all the same, and players accept it; for a scene without aiming let the chest turn along, which needs its own clip.
+- **Backward is not the walk ahead in reverse.** The toes reach back and land first, the heel comes down after them, and the foot leaves over its heel; the thigh stays in front of him most of the time. `gait.retreating`. The arms swing the other way round against the landing foot. It is set for 125 to 150 cm/s in kit space; at 100 the knee stutters a little.
+- Arms go with the chest, not with the hips (`hanging(..., face=0)`), and swing a third less sideways. The thigh that turns under a hand needs room: that arm hangs 4 deg further out.
+- **Clips that a game mixes**: the same foot lands at the same share of the loop, and the legs do the same thing at the same time. Ahead and sideways mix cleanly this way (both walk ahead, only the hips differ). Backward mixed with a sidestep does not: there the sidestep has to walk backward as well.
+
+## Crouched: not solved here
+One set of sixteen ways (forward, sideways, back, diagonal, standing and crouched) was made with `Stand`, passed every check there was, and was thrown out whole: "legs are going wild". The clips are kept in `tests/rejected_walks` so that the checker goes on catching them.
 **What was wrong.** The foot was planned and the knee left to follow. With low hips, a long step, the foot carried high and its toes hanging, the only place left for the knee is up: the thigh kicked to 61 deg and fell back to 35 before the foot landed. In the walk that was kept it rises once, to 39, and stays there. The knee rose 23 cm instead of 11, and the hip swung at 811 deg/s instead of 384.
 **Why nobody noticed.** The checker allowed 900 deg/s at the hip, a limit for blows; a search then moved the numbers until everything passed, right up to that limit. The kept clips had been measured and moved half as fast; that was read and not acted on. The pictures were stills, where a kick looks like a step.
 - `checks.leg_swing`: hip at most 560 deg/s; knee rises at most 14 cm in a walk, 35 crouched, 30 in a run. `check.py` applies it to every loop that travels. The limits come from 12 rejected and 10 kept walks: passing them does not make a walk good.
