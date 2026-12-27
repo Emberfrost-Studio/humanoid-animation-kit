@@ -74,6 +74,8 @@ if wanted("walk"):                                                 # twelve walk
     rejected = sorted(glob.glob(script("tests", "rejected_walks", "*.npz")))
     good = [o(f"{n}.npz") for n in ("walk", "walk_brisk", "walk_heavy", "run") if os.path.exists(o(f"{n}.npz"))]
     run("legs that whip are seen", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak import checks; from hak.clip import Clip; whips = lambda f: any(v > most for _, v, most in checks.leg_swing(Clip.load(f))); assert len({rejected!r}) == 12 and all(map(whips, {rejected!r})) and not any(map(whips, {good!r}))")
+    run("recorded movement is read back as it was", python, script("tests", "human.py"), o("walk.npz"), rejected[5])
+    run("a thigh that kicks past its landing is told from one that does not", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak import human; from hak.clip import Clip; kick = lambda p: max(human.detour(f) for f in human.steps(human.of_clip(Clip.load(p)))); a, b = kick({o('walk.npz')!r}), kick({rejected[7]!r}); print(a, b); assert a < 30 and b > 42")
     run("and the checker says so unasked", python, script("scripts", "tools", "check.py"), rejected[0], "--rig", rig, must_fail=True)
     run("clips land on one beat", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak import checks; from hak.clip import Clip; assert all(checks.landings(Clip.load(f)) == dict(l=[0.], r=[.5]) for f in {rejected!r})")
 if wanted("walk"):

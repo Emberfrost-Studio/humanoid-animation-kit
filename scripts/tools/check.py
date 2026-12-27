@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from hak import checks                                         # noqa: E402
+from hak import checks, human                                  # noqa: E402
 from hak.body import Rig                                       # noqa: E402
 from hak.clip import Clip                                      # noqa: E402
 
@@ -161,6 +161,28 @@ def main():
             for n, v, most in checks.leg_swing(c):
                 bad += v > most
                 print(f"  {'!! ' * (v > most)}{n}: {v:.0f} (at most {most})" + (": the leg whips. A knee goes up once, no higher than the step needs, and stays up until the foot lands" if v > most else ""))
+            found = human.steps(human.of_clip(c))
+            if found and np.median([f["speed"] for f in found]) < 3.3:                                # legs a second; faster is a run, and a run swings its shin up behind
+                for side, n in (("l", "left"), ("r", "right")):
+                    mine = [f for f in found if f["side"] == side]
+                    if mine:
+                        v = float(np.median([human.detour(f) for f in mine]))
+                        bad += v > 42
+                        print(f"  {'!! ' * (v > 42)}{n} thigh swings {v:.0f} deg further than from lift-off to landing (people: under 30, at most 42)" + (": it kicks and comes back" if v > 42 else ""))
+                        if 30 < v <= 42:
+                            explain.append(f"{n} thigh overshoots its landing by a lot")
+        if args.walk and found:
+            flies = np.median([f["lifts"] for f in found]) < .5
+            sets = {n: x for n, x in human.load().items() if (n == "jog") == flies}
+            pace = float(np.median([f["speed"] for f in found]))
+            if pace > 2.4:
+                print(f"  ordinary ranges: none at {pace:.1f} legs a second (people run there); compared with the nearest instead")
+            for side, n in (("l", "left"), ("r", "right")):
+                mine = [f for f in found if f["side"] == side]
+                if mine:
+                    near = human.nearest(sets, mine)
+                    out = [x for x in human.against(human.of_clip(c), sets[near]) if x[2] == side and "second" not in x[1]]
+                    print(f"  {n} leg against '{near}': " + ("; ".join(f"{q} {v:.0f} where people have {e:.0f} ({a:.0f}-{b:.0f}% of the step)" for _, q, _, a, b, v, e in out if q in human.ANGLES)[:420] or "inside the ordinary ranges"))
         if args.walk:
             for n, v in checks.walk(c).items():
                 print(f"    {n:<48}" + (f"{v[0]:.0f} to {v[1]:.0f}" if isinstance(v, tuple) else f"{v:.1f}"))
