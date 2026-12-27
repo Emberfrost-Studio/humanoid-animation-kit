@@ -79,12 +79,16 @@ def joint_report(c, hit=None, every=False):
     return [(h, x) for h, _, x in sorted(rows, key=lambda r: (not r[0], -r[1]))]
 
 
+def long(p):
+    """Is this prop a weapon on a handle? "double axe" counts as an axe."""
+    return p["kind"].endswith(("sword", "axe", "mace", "staff"))
+
+
 def tips(c):
-    """The points whose motion people watch: {name: (frame, 3)}; a held weapon's far end with them ("double axe" counts as an axe)."""
+    """The points whose motion people watch: {name: (frame, 3)}; a held weapon's far end with them."""
     out = {n: c.place(b) for n, b in (("head", "head"), ("hips", "pelvis"), ("left hand", "hand_l"), ("right hand", "hand_r"), ("left foot", "foot_l"), ("right foot", "foot_r"))}
     for n, p in c.props.items():
-        long = p["kind"].endswith(("sword", "axe", "mace", "staff"))
-        out[n + (" tip" if long else "")] = p["at"] + (p["R"][:, :, 1] * p["size"][0] if long else 0)
+        out[n + (" tip" if long(p) else "")] = p["at"] + (p["R"][:, :, 1] * p["size"][0] if long(p) else 0)
     return out
 
 
@@ -230,18 +234,56 @@ def open_hands(c, rig, near=2.5, seconds=.3):
     """[(side, prop, from, to)]: a handle lies in the fist's place and the fingers are not closed round it. In a whole-body picture nobody sees it; close up everybody does."""
     out = []
     for n, p in c.props.items():
-        if p["kind"] not in ("sword", "axe", "mace", "staff"):
+        if not long(p):
             continue
         length, back = p["size"][:2]
         for s in "lr":
             tip = c.fingers.get(f"middle_2_{s}")
             d = c.place(f"hand_{s}") + c.own(s) @ rig.hand[s].fist - p["at"]
             up = dot(d, p["R"][:, :, 1])
-            on = (np.linalg.norm(d - p["R"][:, :, 1] * up[:, None], axis=1) < near) & (up > -back) & (up < (11 if p["kind"] == "sword" else length - 20))
+            on = (np.linalg.norm(d - p["R"][:, :, 1] * up[:, None], axis=1) < near) & (up > -back) & (up < (11 if p["kind"].endswith("sword") else length - 20))
             bad = np.flatnonzero(on & (True if tip is None else tip[:, 0] > -.2))      # a closed finger's middle bone points back to the wrist
             for r in np.split(bad, np.flatnonzero(np.diff(bad) > 2) + 1) if len(bad) else []:
                 if (r[-1] - r[0]) / c.fps >= seconds:
                     out.append((s, n, r[0] / c.fps, r[-1] / c.fps))
+    return out
+
+
+def empty_grips(c, rig, near=4.5, seconds=.1):
+    """[(side, prop, what is wrong, from, to)]: the handle's line against the palm's bones and the fingers, in every frame. Closed fingers alone prove nothing: a handle can run through the back
+    of the hand, or pass in front of the fingertips, while the fist is shut. In a real hold it lies 1.6-4.5 cm out of the palm's bones and the fingers go round it. grip_check.py measures the skin."""
+    out = []
+    for s in "lr":
+        J, H, four = rig.J, rig.hand[s], ("index", "middle", "ring", "pinky")
+        if any(f"{f}_{i}_{s}" not in J or f"{f}_{i}_{s}" not in c.fingers for f in four for i in (1, 2, 3)):
+            continue
+        size, knuckle = H.length / 9.5, {f: H.own.T @ (J[f"{f}_1_{s}"] - rig.pivot[f"hand_{s}"]) for f in four}
+        out_of = norm(np.cross(np.mean(list(knuckle.values()), 0), knuckle["index"] - knuckle["pinky"]))
+        out_of = out_of * (1 if out_of[2] > 0 else -1)
+        for n, p in c.props.items():
+            if not long(p):
+                continue
+            own = np.swapaxes(c.own(s), 1, 2)
+            o, d = np.einsum("fij,fj->fi", own, p["at"] - c.place(f"hand_{s}")), np.einsum("fij,fj->fi", own, p["R"][:, :, 1])
+            deep, round_, tips_ = [], [], []
+            for f in four:
+                joints = [np.tile(knuckle[f], (len(o), 1))]
+                for i in (1, 2, 3):
+                    end = J.get(f"{f}_{i + 1}_{s}", J.get(f"{f}_tip_{s}"))
+                    joints.append(joints[-1] + c.fingers[f"{f}_{i}_{s}"] * (np.linalg.norm(end - J[f"{f}_{i}_{s}"]) if end is not None else 2.3 * size))
+                beside = o + d * dot(knuckle[f] - o, d)[:, None]
+                e = norm(np.cross(d, [0, 0, 1.]))
+                way = np.unwrap([np.arctan2(dot(j - o, np.cross(d, e)), dot(j - o, e)) for j in joints], axis=0)
+                deep.append(beside @ out_of / size), round_.append(np.degrees(abs(way[-1] - way[0]))), tips_.append(np.linalg.norm(joints[2] - o - d * dot(joints[2] - o, d)[:, None], axis=1) / size)
+            deep, round_, tips_ = (np.median(x, axis=0) for x in (deep, round_, tips_))
+            palm = np.mean(list(knuckle.values()), 0) * .6 + out_of * 2.5 * size
+            up = dot(palm - o, d)
+            on = (np.linalg.norm(palm - o - d * up[:, None], axis=1) < near * size) & (up > -p["size"][1]) & (up < (11 if p["kind"].endswith("sword") else p["size"][0])) & (round_ > 60) & (abs(d[:, 1]) > .64)      # held across the fingers: a lantern that hangs from the hand is no grip
+            for what, bad in (("runs through the hand itself", deep < 1.6), ("lies away from the palm", deep > 4.5), ("lies away from the fingers", tips_ > 4.2)):
+                bad = np.flatnonzero(on & bad)
+                for r in np.split(bad, np.flatnonzero(np.diff(bad) > 2) + 1) if len(bad) else []:
+                    if (r[-1] - r[0]) / c.fps >= seconds:
+                        out.append((s, n, what, r[0] / c.fps, r[-1] / c.fps))
     return out
 
 

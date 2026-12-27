@@ -87,6 +87,9 @@ def main():
             loose = checks.open_hands(c, rig)
             print("  open hands on a handle: " + (", ".join(f"{dict(l='left', r='right')[s]} on the {n} {a:.2f}-{b:.2f} s" for s, n, a, b in loose) or "none"))
             bad += len(loose)
+            empty = checks.empty_grips(c, rig)
+            print("  handles in the hand: " + ("; ".join(f"the {n} {what}, {dict(l='left', r='right')[s]} {a:.2f}-{b:.2f} s" for s, n, what, a, b in empty) or "ok"))
+            bad += len(empty)
         for s, f in checks.feet(c, rig, hit).items():
             print(f"  {dict(l='left', r='right')[s]} foot: planted {f['planted']:.0%} of the time, creeps {f['slide']:.2f} cm while flat" + (f", goes {f['sink']:.2f} cm under the floor" if rig else ""))
             bad += f["slide"] > 1 or f["sink"] > 1
