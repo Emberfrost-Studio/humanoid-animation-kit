@@ -10,7 +10,7 @@ Cheapest first: numbers (a second), sheets (seconds), moving pictures, the engin
 | `!!` joint beyond a real body | none | move the body or the goal, not the limit. One or two frames up to 3 deg over in a strike are let through |
 | `~` with strain | short, and only in fast moves | an idle or hold should have none at wrist and forearm |
 | elbow turned in or out | not `!!`; "held in an odd place": none for a free arm | give that arm an `elbow` goal, or move the hand: a hand far across the belly drags the elbow in front of the chest. Two hands on a haft may be out 45-65 |
-| elbows' side | two hands on one handle: never under -10 or over 155 (fails), 45-110 in the strikes. A free arm may pass there for a moment | `elbow=[Goal(None, p.elbow_out("l", wrist, 80), 6)]` for that arm, see swings-and-combos.md |
+| elbows' side | two hands on one handle: never under -10 or over 155 (fails), 45-110 in the strikes. A free arm may pass there for a moment. A hand behind the shoulder (a sword drawn from the back) and a raised one are judged by the body's own side | `elbow=[Goal(None, p.elbow_out("l", wrist, 80), 6)]` for that arm, see swings-and-combos.md |
 | open hands on a handle | none (fails) | `p.fingers(side, (0, "grip", 0))`; close .15 s before it takes hold |
 | handles in the hand | ok in every frame (fails) | the fist's spot (`rig.hand[s].fist`) or the finger set is wrong for this handle. The line must lie 1.6-4.5 cm out of the palm's bones with the fingers round it; then `grip_check.py` for the skin, and look at its four pictures |
 | pops | none, or explained: an impact, a foot swung in a brisk walk (up to 4.5 cm) | a key too many, a straight arm, a foot that lifts too fast |

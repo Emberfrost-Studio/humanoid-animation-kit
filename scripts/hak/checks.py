@@ -209,6 +209,10 @@ def inward_elbows(c, low=-10, high=155, straight=168):
         flat_ = lambda v: v - ax * dot(v, ax)[:, None]
         off, down = flat_(E - S), flat_(np.tile([0, -1., 0], (len(S), 1)))
         turn = np.degrees(np.arctan2(dot(np.cross(down, off), ax), dot(down, off))) * g
+        own = c.axes("chest")[..., 0] * g                          # toward the arm's own side
+        behind, high_ = dot(np.cross(ax, down), own * g) < 0, ax[:, 1] > .5
+        turn = np.where(behind, -turn, turn)                       # a hand behind the shoulder (a sword drawn from the back) swaps the two sides
+        turn = np.where(high_, np.where(dot(norm(off), own) < -.35, -90., 90.), turn)      # a raised hand: "down" says nothing any more, only an elbow that points in past the head is wrong
         sure = np.degrees(np.arccos(np.clip(dot(norm(S - E), norm(H - E)), -1, 1))) <= straight
         sure &= abs(ax[:, 1]) < .90                                # an arm that hangs (within 26 degrees) has no side either: its elbow points back, as in a walk
         on = np.flatnonzero(sure & ((turn < low) | (turn > high)))

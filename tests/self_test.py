@@ -73,6 +73,9 @@ if wanted("walk"):
 if wanted("heavy"):
     look = f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak.checks import inward_elbows as e; from hak.clip import Clip; bad = lambda p: any(w for *_, w in e(Clip.load(p)).values()); "
     run("an elbow that folds in is seen", python, "-B", "-c", look + f"assert bad({script('tests', 'inward_elbow.npz')!r}) and not bad({o('heavy.npz')!r})")
+    raised = f"import sys; sys.path.insert(0, {script('scripts')!r}); import numpy as np; from types import SimpleNamespace as N; from hak.checks import inward_elbows as e; at = dict(upperarm_l=(20, 0, 0), forearm_l=(46, -8, 4), hand_l=(46, -30, 14), upperarm_r=(-20, 0, 0)); "
+    raised += "clip = lambda E, H: N(fps=60, place=lambda n: np.array([(at | dict(forearm_r=E, hand_r=H))[n]] * 5, float), axes=lambda n: np.eye(3)[None].repeat(5, 0)); bad = lambda E, H: bool(e(clip(E, H))['r'][2]); "
+    run("a hand behind the shoulder keeps its elbow's side", python, "-B", "-c", raised + "assert not bad((-41, 19, 5), (-29, 12, -14)) and not bad((-41, 18, 15), (-37, 39, 3)) and bad((-2, 8, 18), (-29, 12, -14))")
     spoil = f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak.checks import empty_grips as e; from hak.clip import Clip; from hak.body import Rig; rig = Rig({rig!r}); c = Clip.load({o('heavy.npz')!r}); p = c.props['sword']; assert not e(c, rig); good = p['at'].copy(); "
     run("a handle outside the fist is seen", python, "-B", "-c", spoil + "p['at'] = good - c.own('r')[:, :, 2] * 2.4; assert any(x[0] == 'r' and 'through' in x[2] for x in e(c, rig)); p['at'] = good + c.own('r')[:, :, 2] * 2.4; assert any(x[0] == 'r' and 'away' in x[2] for x in e(c, rig))")
 if wanted("combo") and wanted("thrust"):

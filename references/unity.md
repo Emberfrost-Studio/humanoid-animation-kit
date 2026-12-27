@@ -9,7 +9,7 @@ blender -b --factory-startup --python scripts/blender/check_export.py -- out/A_W
 ```
 Unity needs only `out/A_Walk.unity.txt` from that: each bone's place and turn since the rest pose, every frame, in Unity's axes. The `.fbx` is for other programs. Write down the speed `--root in_place` prints: the game moves the character by exactly that.
 
-Then `scripts/unity/HumanoidClips.cs`, two methods. With Unity's pipeline package, nothing is added to the project and nothing recompiles:
+Then `scripts/unity/HumanoidClips.cs`, three methods: `Import` for a new clip, `Replace` (same arguments) for a new version of one that is in the project, `Check` for both. With Unity's pipeline package, nothing is added to the project and nothing recompiles:
 ```
 unity command script run --file <kit>/scripts/unity/HumanoidClips.cs --entry HumanoidClips.Import --args '["C:/out/A_Walk.unity.txt","Assets/Hero.prefab","","Assets/Clips/A_Walk.anim",""]'
 unity command script run --file <kit>/scripts/unity/HumanoidClips.cs --entry HumanoidClips.Check --args '["Assets/Clips/A_Walk.anim","Assets/Hero.prefab","","C:/out/A_Walk.unity.txt",1.0,"foot_l,foot_r"]'

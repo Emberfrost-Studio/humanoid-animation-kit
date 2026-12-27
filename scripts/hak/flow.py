@@ -152,7 +152,7 @@ def solve(poses, arms, t, both=None, more=(), rate=60, stages=((5, 30), (10, 20)
     """Fills in the arms. more: ((a, b, thickness), ...), rows a sample: what else arms and weapon must not go through (a shield on the back, another person's trunk).
     stages: (knots a second, rounds). girth: how thick the body is against an average one. start: the "joints" of an earlier solve of the same clip, to go on from.
     Returns {side: [how far off each spot is, cm, a row a sample], "joints": {side: rows}}."""
-    N, hop, rig, relu, root = len(poses), max(1, round(RATE / rate)), poses[0].rig, lambda x: np.maximum(x, 0), np.sqrt
+    N, hop, rig, relu, root = len(poses), max(1, round(RATE / rate)), poses[0].rig, lambda x: np.maximum(x, 0), lambda x: np.sqrt(np.maximum(x, 0))      # a weight like 1 - ease() can end at -1e-16
     pick = np.arange(0, N, hop)
     n, few, ts = len(pick), [poses[i] for i in pick], np.asarray(t)[pick]
     row = lambda v: np.broadcast_to(np.asarray(v, float), (N,))[pick]

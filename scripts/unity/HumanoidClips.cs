@@ -1,6 +1,7 @@
 // Makes a Unity clip from bake.py's <name>.unity.txt and proves that it arrived. Editor only. Tested in Unity 6.3 (6000.3). How to: references/unity.md
 //
 //   Import: a new .anim on YOUR character's bones, found by name. No .fbx in between: its units (hips 100 times too high) and Blender's bone axes (hands turned by 180 deg) never get in.
+//   Replace: the same into a clip that is there already; its GUID stays, so nothing in the project loses it.
 //   Check:  plays that .anim through an Animator on your character and compares every bone on every frame with the file; also the loop's seam and the feet on the floor.
 //
 // Run it from an Editor folder (call the two methods from a menu item of yours), or without touching the project through Unity's pipeline package:
@@ -45,10 +46,17 @@ public static class HumanoidClips
     // export: bake.py's .unity.txt, anywhere on the disk. character: asset path of the prefab, its bones in the pose they were modelled in. player: name of the object in it that holds
     // the Animator in your game ("" = the prefab's own Animator); a clip bound from another object moves nothing and says nothing. output: the new .anim; an existing file is never
     // overwritten. eventFunction: the method your footstep script has (gets the event's name), "" = no events.
-    public static string Import(string export, string character, string player, string output, string eventFunction)
+    public static string Import(string export, string character, string player, string output, string eventFunction) => Write(export, character, player, output, eventFunction, false);
+
+    // A new version of a clip that is in the project: the same file and GUID, so every controller and prefab keeps it. eventFunction "" = the events it has stay as they are.
+    public static string Replace(string export, string character, string player, string output, string eventFunction) => Write(export, character, player, output, eventFunction, true);
+
+    static string Write(string export, string character, string player, string output, string eventFunction, bool replace)
     {
         if (EditorApplication.isPlaying) return "STOPPED: the editor is in Play mode";
-        if (File.Exists(output)) return "STOPPED: " + output + " exists already";
+        var old = AssetDatabase.LoadAssetAtPath<AnimationClip>(output);
+        if (!replace && File.Exists(output)) return "STOPPED: " + output + " exists already (Replace writes a new version into it)";
+        if (replace && old == null) return "STOPPED: there is no clip at " + output + " to replace";
         var side = Export.Read(export);
         var body = Body(character, player);
         try
@@ -95,7 +103,16 @@ public static class HumanoidClips
             if (eventFunction != "")
                 AnimationUtility.SetAnimationEvents(clip, side.events.Select(e => new AnimationEvent
                     { functionName = eventFunction, stringParameter = e.name, time = e.second, messageOptions = SendMessageOptions.DontRequireReceiver }).ToArray());
-            AssetDatabase.CreateAsset(clip, output);
+            if (replace)
+            {
+                if (eventFunction == "") AnimationUtility.SetAnimationEvents(clip, AnimationUtility.GetAnimationEvents(old));
+                clip.name = old.name;
+                EditorUtility.CopySerialized(clip, old);
+                UnityEngine.Object.DestroyImmediate(clip);
+                clip = old;
+                EditorUtility.SetDirty(clip);
+            }
+            else AssetDatabase.CreateAsset(clip, output);
             AssetDatabase.SaveAssetIfDirty(clip);                             // only this file: others may have unsaved assets open
             var lost = names.Where(n => !bones.ContainsKey(n)).ToList();
             var off = side.rest.Where(r => home.ContainsKey(r.Key)).Select(r => (r.Key, far: Vector3.Distance(r.Value, home[r.Key]))).OrderByDescending(x => x.far).First();
