@@ -374,6 +374,28 @@ def on_screen(c, ahead=.02, up=.07, fov=80., scale=88., before=.12, after=.10):
     return out
 
 
+def strays(c, most=35., slow=3., within=.25):
+    """[(event, second, degrees)]: how far the weapon leaves the plane of its own stroke while it still runs out after a cut (faster than `slow` m/s, and .2 s at least). A cut goes on the way it came: a chop ends low in front of
+    him, a slanted cut low on the other side. A blade that swings aside there makes no sense to anybody. Blows people liked: 1 to 14, the kit's combo 27."""
+    x = tips(c); weapon = next((n for n in x if n.endswith(" tip")), None)
+    if not weapon:
+        return []
+    along, go, out = c.props[weapon[:-4]]["R"][:, :, 1], np.gradient(x[weapon], axis=0), []
+    speed = np.linalg.norm(go, axis=1) * c.fps / 100
+    for n, s in c.events.items():
+        i = round(s * c.fps)
+        if not n.startswith("hit") or i >= len(c) or abs(dot(norm(go[i]), along[i])) > .8:      # a thrust has no plane
+            continue
+        plane, far = norm(np.cross(along[i], go[i])), []
+        for j in range(i + 1, min(len(c), i + round(within * c.fps) + 1)):
+            if speed[j] < slow and j > i + round(.2 * c.fps):
+                break
+            far.append((abs(np.degrees(np.arcsin(np.clip(along[j] @ plane, -1, 1)))), j / c.fps))
+        if far and max(far)[0] > most:
+            out.append((n, float(max(far)[1]), float(max(far)[0])))
+    return out
+
+
 def hops(c, least=1.2, slow=3., within=.8):
     """[(event, second, from m/s, to m/s)]: after a hit the weapon's head may only lose speed until it is slow (`slow` m/s) or the next hit's wind-up has begun. Pushed on again by more than `least` it hops, and people see a pop
     where no single frame jumps. The usual cause: a condition let go by a weight INSIDE a repeated solve, which lets go all at once at the end. Solve first, then blend the whole correction out once."""

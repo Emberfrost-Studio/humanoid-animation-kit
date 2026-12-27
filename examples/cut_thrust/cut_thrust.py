@@ -11,7 +11,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from hak.arms import norm                                      # noqa: E402
 from hak.body import Rig                                       # noqa: E402
-from hak.curves import carry_on, clock, ease, key, pulse                 # noqa: E402
+from hak.curves import clock, ease, key, pulse                 # noqa: E402
 from hak.flow import Arm, Goal                                 # noqa: E402
 from hak.gait import Plant, Stand                              # noqa: E402
 from hak.hands import grip                                     # noqa: E402
@@ -60,16 +60,21 @@ wrist = key(t, .02, (0, -19, -27, 29), (A - .44, -35, -2, 20), (A - .28, -33, 22
 GUARD = (.10, .82, .56)
 blade = norm(key(t, .02, (0, *GUARD), (A - .44, -.05, .95, .05), (A - .28, -.12, .60, -.78), (A - .115, -.14, .34, -.92), (A - .045, -.10, .88, .20), (A, .08, .30, .95), (A + .05, .46, -.70, .55), (A + .11, .74, -.66, .10), (A + .36, .54, -.36, .76),
                  (B - .52, .18, -.02, .98), (B - .34, *D), (B + .2, *D), (B + .55, .08, .42, .90), (END, *GUARD)))
-# from the cut into the thrust's coil wrist and blade run on together, in one go that only gets slower: the point rests once, just before it shoots.
-# Written in the room, not from the chest: the chest turns on the way and would push the weapon on again
-wrist, blade = carry_on(t, p.from_chest(wrist), blade, A + .03, B - .17, [(14, 84, 76, .80, -.59, .10), (20, 88, 66, .98, -.08, -.18), (14, 86, 64, .88, .18, .44), (-5, 85, 66, .32, .08, .94)])
+# from the cut into the thrust's coil: the blade runs out in the cut's own line, low beside his left leg, and sinks there; then one draw back in front of the belly into the hang.
+# Not further round than this: there the wrist ends, and the arm would roll over and throw the blade aside. Written in the room, not from the chest: the chest turns on the way and would push the weapon on again
+wrist, hung = p.from_chest(wrist), at(B - .17)
+low = key(t, .05, (A + .02, *wrist[at(A + .02)], *blade[at(A + .02)]), (A + .07, 12, 90, 80, .32, -.50, .80), (A + .14, 20, 87, 70, .38, -.64, .66), (A + .32, 21, 85, 66, .39, -.68, .62), (A + .44, 20, 85, 66, .37, -.68, .63),
+          (A + .72, 2, 87, 82, .24, -.42, .87), (B - .17, *wrist[hung], *blade[hung]), (B, *wrist[hung], *blade[hung]))
+over = (ease(t, A + .03, A + .09) * (1 - ease(t, B - .20, B - .12)))[:, None]
+wrist, blade = wrist + (low[:, :3] - wrist) * over, norm(blade + (low[:, 3:] - blade) * over)
 elbow = p.from_chest((24, -25, 2))                              # guard: the free elbow hangs, or the solver leaves it up in the air
 free = p.from_chest(key(t, .05, (0, 15, -27, 27), (A - .18, 18, -12, 37), (A + .04, 27, -30, 6), (A + .30, 27, -31, 9), (A + .52, 26, -26, 22), (B - .22, 17, -14, 35), (B + .05, 34, -22, -4), (B + .32, 32, -25, 0), (END, 15, -27, 27)))
-running = ease(t, A, A + .05) * (1 - ease(t, A + .5, A + .8))      # held closer to the asked way while the weapon runs out
+running = ease(t, A, A + .05) * (1 - ease(t, B - .36, B - .18))      # held closer to the asked way while the weapon runs out
 strike = ease(t, A - .07, A - .02) * (1 - ease(t, A + .04, A + .12))
 GRIP = (.36, .93, 0)
 arms = {"r": Arm(spots=[Goal((0, 0, 0), wrist, .5 + running), Goal(EDGE, MARK1 + np.outer(t - A, cut), pulse(t, A, 100)), Goal(TIP, line, 4 * on_line + pulse(t, B, 100))],
-                 ways=[Goal("bar", blade, .5 + 1.5 * on_line + 1.5 * running), Goal((1, 0, 0), norm(cut), 2 * strike)], bar=GRIP, rod=((-POMMEL, TIP, 2.5),), calm=.3, strict=20, fastest=30),
+                 ways=[Goal("bar", blade, .5 + 1.5 * on_line + 1.5 * running), Goal((1, 0, 0), norm(cut), 2 * strike)], bar=GRIP, rod=((-POMMEL, TIP, 2.5),), calm=.3, strict=20, fastest=30,
+                 elbow=[Goal(None, p.elbow_out("r", wrist, 16), .9 * ease(t, A + .10, A + .25) * (1 - ease(t, B - .40, B - .22)))]),
         "l": Arm(spots=[Goal((0, 0, 0), free, .5)], elbow=[Goal(None, elbow, .6 * (1 - ease(t, A - .7, A - .3) + ease(t, B + .5, B + 1.1)))], calm=1.)}
 how = dict(stages=((5, 30), (10, 15), (22, 20)))
 p.arms(arms, **how)

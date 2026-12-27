@@ -54,6 +54,13 @@ on = (i > A + 4) & (i < A + 13)
 i[on] += 2.6 * np.sin(2 * np.pi * (i[on] - A - 4) / 9)
 assert checks.hops(frames(combo, i.round().astype(int))) and not checks.hops(combo) and not checks.hops(heavy), "hops"
 
+# after a chop the blade swings out to the side: "doesn't make any sense at all"
+wide = copy.deepcopy(heavy)
+name = next(iter(wide.props))
+turn = np.radians(55) * np.clip((np.arange(len(wide)) / wide.fps - wide.events["hit 1"]) / .2, 0, 1)
+wide.props[name]["R"] = np.array([[[np.cos(a), 0, -np.sin(a)], [0, 1, 0], [np.sin(a), 0, np.cos(a)]] @ R for a, R in zip(turn, wide.props[name]["R"])])
+assert checks.strays(wide) and not checks.strays(heavy) and not checks.strays(combo), "strays"
+
 # a level cut that wobbles on the player's screen
 bent = copy.deepcopy(combo)
 name = next(iter(bent.props))
@@ -87,6 +94,9 @@ assert not checks.open_hands(c, rig) and not checks.empty_grips(c, rig), "a hand
 off_ = make()
 off_ = off_.arms({"r": Arm(spots=[Goal((0, 0, 0), off_.from_chest((-10, -5, 80)), 3)])}, say=False)
 assert off_["beyond"] and off_["beyond"][0][3] > 15, "a goal out of reach is named"
+low = make()
+low = low.arms({"r": Arm(spots=[Goal(0, low.from_chest((-2, -45, 40)), 2)], ways=[Goal("bar", (0, -.95, .3), .6)], bar=(.42, .91, 0), rod=((-20, 96, 3),))}, say=False)
+assert low["aside"] and low["aside"][0][3] > 30, "a weapon asked through the floor goes elsewhere, and that is said"
 
 # from a hit into the next wind-up: one run that only gets slower
 at, way = np.tile([0., 100, 60], (len(t), 1)) + np.outer(t, [0, -300, 0]), key(t, .02, (0, 0, .5, .8), (.1, .4, -.7, .5), (1, .6, .3, -.7))

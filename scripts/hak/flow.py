@@ -365,7 +365,7 @@ def solve(poses, arms, t, both=None, more=(), rate=60, stages=((5, 30), (10, 20)
 
     for knots, rounds in stages:
         ctl, ways = fit(knots, rounds, ways)
-    full, off = _basis(t, ts[0], ts[-1], stages[-1][0]), {"joints": {}, "beyond": asked}
+    full, off = _basis(t, ts[0], ts[-1], stages[-1][0]), {"joints": {}, "beyond": asked, "aside": []}
     for s, a in arms.items():
         th, here = full @ ctl[s], _Side(s, poses, a)
         k, g, deg = here.chain(th), here.g, np.degrees(th)
@@ -376,4 +376,13 @@ def solve(poses, arms, t, both=None, more=(), rate=60, stages=((5, 30), (10, 20)
             p.slant[s] = deg[i, 7]
         off[s] = [np.linalg.norm(spot(s, k, g_.what) - np.broadcast_to(np.asarray(g_.where, float), (N, 3)), axis=1) for g_ in a.spots]
         off["joints"][s] = th
+        for g_ in a.ways:
+            if isinstance(g_.what, str):
+                miss = np.degrees(np.arccos(np.clip(np.einsum("ij,ij->i", k["bar"], norm(np.broadcast_to(np.asarray(g_.where, float), (N, 3)))), -1, 1)))
+                on = np.flatnonzero((miss > 30) & (np.broadcast_to(np.asarray(g_.much, float), (N,)) > .3))
+                for r in np.split(on, np.flatnonzero(np.diff(on) > 6) + 1) if len(on) else []:
+                    if len(r) >= .15 * RATE:
+                        off["aside"].append((s, float(t[r[0]]), float(t[r[-1]]), float(miss[r].max())))
+                        if say:
+                            print(f"  note: what the {dict(l='left', r='right')[s]} hand holds points up to {miss[r].max():.0f} deg away from what you asked, {t[r[0]]:.2f}-{t[r[-1]]:.2f} s: the floor, the body or the wrist is in the way. Ask for a way that can be done")
     return off

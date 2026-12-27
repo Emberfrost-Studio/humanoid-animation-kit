@@ -20,7 +20,8 @@ Cheapest first: numbers (a second), sheets (seconds), moving pictures, the engin
 | handles in the hand | ok in every frame (fails) | the fist's spot (`rig.hand[s].fist`) or the finger set is wrong for this handle. The line must lie 1.6-4.5 cm out of the palm's bones with the fingers round it; then `grip_check.py` for the skin, and look at its four pictures |
 | pops | none, or explained: an impact, a foot swung in a brisk walk (up to 4.5 cm) | a key too many, a straight arm, a foot that lifts too fast |
 | joints that stutter | none in a walk (`--walk` fails on a knee over 40 deg/s); in a blow, only at the hit or as a foot lands | the ankle's height taken from the lowest point of the foot; hips that hit the end of a leg; two keys fighting |
-| the weapon's head slows down and is pushed on again | none (fails). One rest where the blow has run out and one hang are allowed, .6 s or more apart | separate keys for run-out, lift and cock: one way and `curves.carry_on()`, see swings-and-combos.md |
+| the weapon's head slows down and is pushed on again | none (fails). One rest where the blow has run out and one hang are allowed, .6 s or more apart | separate keys for run-out, lift and cock: one way, see swings-and-combos.md |
+| the weapon swings out of its own stroke | none (fails) over 35 deg while it runs out | a goal through the floor or past the wrist; read the solver's notes |
 | the weapon hops in the run-out | none (fails): after a hit it only gets slower | a condition let go inside a repeated solve; a key too near the hit |
 | everything stands still | none (fails) over .12 s in the middle of a clip | let it sink on slower and slower, parts one after the other |
 | as the player sees it | a level cut: 0 deg, 2-3% off the line; a chop: 90 deg, 1%; no wiggles | write the head's way on the screen first |

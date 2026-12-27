@@ -110,6 +110,9 @@ def main():
             bad += 1
             explain.append(f"the weapon's head stops and starts between {a:.2f} and {b:.2f} s")
             print("  the weapon's head slows down and is pushed on again at " + ", ".join(f"{s:.2f} s ({v:.1f} m/s)" for s, v in rests) + ": one rest where the blow has run out and one hang before the next are enough, half a second or more apart")
+        for n, s, deg in checks.strays(c):
+            bad += 1
+            print(f"  !! after {n} the weapon swings {deg:.0f} deg out of its own stroke by {s:.2f} s: a cut runs out the way it came. Look for a goal it cannot reach (through the floor, past the wrist)")
         for n, s, low, high in checks.hops(c):
             bad += 1
             print(f"  !! the weapon hops in the run-out of {n} at {s:.2f} s: {low:.1f} m/s, then {high:.1f} again. After a hit it may only get slower")

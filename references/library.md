@@ -36,7 +36,7 @@ Part names: pelvis, spine_1.., neck_1.., head, and with `_l` or `_r`: clavicle, 
 - `begin`: the whole arm as you expect it, where the solver would find a wrong twist (behind the shoulder, over the head). `follow()` fills it.
 - `fastest` (23 m/s) caps the weapon's end without a word. A quick one-handed cut wants 30, a game's fastest 46.
 - Seconds of work: two arms over 3 s take 3-10 s. `stages=((5, 30), (10, 15))` is a quick draft; add `(22, 20)` for blows.
-- Contact missed by more than 2-5 cm: he cannot reach. Move feet, chest, or the target. Before it solves it says "the left hand is asked 9 cm further than its arm reaches", with the seconds.
+- Contact missed by more than 2-5 cm: he cannot reach. Move feet, chest, or the target. Before it solves it says "the left hand is asked 9 cm further than its arm reaches", with the seconds. In the same way it says when a weapon points more than 30 deg away from what you asked: read these notes, they name faults before any picture shows them.
 
 ## Faults and what they mean
 | Message or sight | Meaning |
