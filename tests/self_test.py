@@ -58,6 +58,11 @@ for n, (path, more) in CLIPS.items():
         for kind in ("fbx", "glb"):
             blender(f"import {n}.{kind} again", "check_export.py", o(f"{n}.{kind}"), "--rig", rig)
 if wanted("walk"):
+    run("knees that pop are seen", python, script("scripts", "tools", "check.py"), script("tests", "popping_walk.npz"), "--rig", rig, "--walk", must_fail=True)
+    for mood in ("brisk", "heavy"):
+        if run(f"write a {mood} walk", python, script("examples", "walk", "walk.py"), rig, o(f"walk_{mood}.npz"), "--mood", mood, "--fps", "60"):
+            run(f"check it, knees too", python, script("scripts", "tools", "check.py"), o(f"walk_{mood}.npz"), "--rig", rig, "--walk")
+if wanted("walk"):
     run("the walk pushes off", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak import checks; from hak.clip import Clip; w = checks.walk(Clip.load({o('walk.npz')!r})); assert all(v > 50 for n, v in w.items() if 'toes leave' in n) and all(v < 35 for n, v in w.items() if 'other heel' in n) and sum('toes leave' in n for n in w) == 2, w")
 if wanted("walk"):
     blender("the hands pass beside the thighs", "touch.py", "--rig", rig, "--need", "2", "--every", "3", on=o("walk.blend"))
@@ -65,6 +70,9 @@ if wanted("walk"):
     blender("bake it", "bake.py", "--out", o("near.blend"), "--actor", f"{box},{rig},{o('near.npz')}")
     blender("a hand in the thigh is seen", "touch.py", "--rig", rig, "--need", "0", "--every", "3", on=o("near.blend"), must_fail=True)
     blender("from every side as well", "touch.py", "--rig", rig, "--need", "0", "--every", "3", "--around", on=o("near.blend"), must_fail=True)
+if wanted("heavy"):
+    look = f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak.checks import inward_elbows as e; from hak.clip import Clip; bad = lambda p: any(w for *_, w in e(Clip.load(p)).values()); "
+    run("an elbow that folds in is seen", python, "-B", "-c", look + f"assert bad({script('tests', 'inward_elbow.npz')!r}) and not bad({o('heavy.npz')!r})")
 if wanted("combo"):
     blender("an arm before the ribs is free", "touch.py", "--rig", rig, "--need", "0", "--every", "4", "--around", on=o("combo.blend"))
     blender("grip", "grip_check.py", out, "--rig", rig, "--prop", "sword", "--hand", "r", "--frame", "40", on=o("combo.blend"))

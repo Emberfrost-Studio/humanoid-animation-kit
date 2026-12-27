@@ -115,6 +115,35 @@ def pops(c, hit=None, ratio=6, least=1.0):
     return out
 
 
+def hitches(c, hit=None, least=40, within=.14):
+    """[(joint, side, second, degrees a second)]: a knee, elbow or wrist that is braked and goes on again (or gets a push) in the middle of one movement. Too small and too short to see as a jump in `pops`,
+    but the eye calls it popping. A smooth movement speeds up once and slows down once. The number is how much speed it loses and gets back. A hit is allowed one."""
+    out, L = [], {}
+    bend = lambda u, f: np.degrees(np.arccos(np.clip(dot(norm(u), norm(f)), -1, 1)))
+    for s in "lr":
+        P = {n: c.place(f"{n}_{s}") for n in ("thigh", "calf", "foot", "upperarm", "forearm", "hand")}
+        L["knee", s] = bend(P["calf"] - P["thigh"], P["foot"] - P["calf"])
+        L["elbow", s] = bend(P["forearm"] - P["upperarm"], P["hand"] - P["forearm"])
+        L["wrist", s] = bend(P["hand"] - P["forearm"], c.own(s)[..., 1])
+    for (joint, s), x in L.items():
+        if c.loop:
+            x, first = np.concatenate([x[:-1]] * 3), len(x) - 1
+        else:
+            first = 0
+        v = np.diff(x) * c.fps
+        turns = [i for i in range(1, len(v) - 1) if (v[i] - v[i - 1]) * (v[i + 1] - v[i]) < 0]
+        while len(turns) > 3:                                              # take out the smallest swing of the speed that lies between two larger ones, again and again
+            size = abs(np.diff(v[turns]))
+            i = 1 + int(np.argmin(size[1:-1]))
+            a, b = turns[i], turns[i + 1]
+            at = ((a + b) / 2 + .5 - first) / c.fps
+            turned = v[a] * v[b] < 0 and max(abs(x[a + 1:b + 2] - x[a]).max(), abs(x[turns[i - 1]:b + 2] - x[b]).max()) > 6      # it really goes the other way, like a runner's knee as he lands
+            if size[i] >= least and not turned and (b - a) / c.fps <= within and 0 <= at < (len(c) - c.loop) / c.fps and not (hit and hit[0] <= at <= hit[1]):
+                out.append((joint, s, at, float(size[i])))
+            del turns[i:i + 2]
+    return sorted(out, key=lambda r: -r[3])
+
+
 def feet(c, rig=None, hit=None):
     """{foot: dict(slide: cm a planted foot creeps in one stand, sink: cm the sole goes under the floor, held: seconds planted)}. rig: for the sole's shape. hit: (from, to), a time in which he is thrown about and his feet may be dragged."""
     out = {}
@@ -162,6 +191,37 @@ def odd_elbows(c, inward=32, outward=45, seconds=.3, slow=.7):
             for r in np.split(on, np.flatnonzero(np.diff(on) > 2) + 1) if len(on) else []:
                 if (r[-1] - r[0]) / c.fps >= seconds:
                     out.append((s, r[0] / c.fps, r[-1] / c.fps, float(v[r][np.argmax(abs(v[r]))])))
+    return out
+
+
+def inward_elbows(c, low=-10, high=155, straight=168):
+    """{side: (least, most, [(from, to)])}: the elbow's turn about the line from shoulder to wrist, in every frame, blows too. 0 hangs straight down, + is out to its own side, 180 straight up, - is in, in front of
+    the body. Under `low` or over `high` it points the wrong way. An arm straighter than `straight`, or one that hangs, has no side. With both hands on one handle this is the first thing people call broken."""
+    out = {}
+    for s, g in (("l", 1), ("r", -1)):
+        S, E, H = (c.place(f"{n}_{s}") for n in ("upperarm", "forearm", "hand"))
+        ax = norm(H - S)
+        flat_ = lambda v: v - ax * dot(v, ax)[:, None]
+        off, down = flat_(E - S), flat_(np.tile([0, -1., 0], (len(S), 1)))
+        turn = np.degrees(np.arctan2(dot(np.cross(down, off), ax), dot(down, off))) * g
+        sure = np.degrees(np.arccos(np.clip(dot(norm(S - E), norm(H - E)), -1, 1))) <= straight
+        sure &= abs(ax[:, 1]) < .90                                # an arm that hangs (within 26 degrees) has no side either: its elbow points back, as in a walk
+        on = np.flatnonzero(sure & ((turn < low) | (turn > high)))
+        runs = np.split(on, np.flatnonzero(np.diff(on) > 2) + 1) if len(on) else []
+        out[s] = (*((float(turn[sure].min()), float(turn[sure].max())) if sure.any() else (0., 0.)), [(r[0] / c.fps, r[-1] / c.fps) for r in runs])
+    return out
+
+
+def both_hold(c, rig, near=5.):
+    """A row a frame: both fists are on the same handle."""
+    out = np.zeros(len(c), bool)
+    for p in c.props.values():
+        on = np.ones(len(c), bool)
+        for s in "lr":
+            d = c.place(f"hand_{s}") + c.own(s) @ rig.hand[s].fist - p["at"]
+            up = dot(d, p["R"][:, :, 1])
+            on &= (np.linalg.norm(d - p["R"][:, :, 1] * up[:, None], axis=1) < near) & (up > -p["size"][1]) & (up < p["size"][0])
+        out |= on
     return out
 
 

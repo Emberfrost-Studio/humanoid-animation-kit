@@ -21,7 +21,7 @@ ap.add_argument("rig"), ap.add_argument("out"), ap.add_argument("--beat", type=f
 ap.add_argument("--fps", type=int, default=30)
 args = ap.parse_args()
 # low, high: the hips' height as the heel has landed and as the legs pass. ahead: the weight before the hips (further back with a longer stride, or the body drops onto every step)
-beat, stride, swing, lean, low, high, ahead = dict(calm=(.60, 60, 1., 2., 77.6, 80.1, -6.4), brisk=(.5, 66, 1.7, 3., 76.2, 79.2, -8.9), heavy=(.72, 58, .8, 6., 76.2, 79.6, -4.4))[args.mood]
+beat, stride, swing, lean, low, high, ahead = dict(calm=(.60, 60, 1., 2., 78, 80, -6.8), brisk=(.5, 66, 1.7, 3., 77.5, 79.4, -9.8), heavy=(.72, 58, .8, 6., 77.4, 79.6, -5.2))[args.mood]
 beat, stride, swing = args.beat or beat, args.stride or stride, args.swing if args.swing is not None else swing
 beat = round(beat * args.fps) / args.fps                       # a step must be a whole number of frames, or the loop hitches
 

@@ -95,6 +95,15 @@ class Performance:
         look = np.array([-g * .93, -.05, -.36] if palm is None else [-g * np.cos(rad(palm)), 0, -np.sin(rad(palm))])
         return Arm(spots=[Goal((0, 0, 0), E + self.rig.fore * F, much)], ways=[Goal((0, 0, 1), go(np.tile(norm(look), (n, 1))), .3 if palm is None else 1.5)], elbow=[Goal(None, E, .6 * much)], calm=calm, collar_speed=90)
 
+    def elbow_out(self, s, hand, degrees):
+        """Where the elbow stands when it is turned `degrees` (a number or rows) about the line from shoulder to wrist: 0 hangs, 45-110 open to its own side. hand: rows, where the wrist will be, roughly.
+        For Arm(elbow=[Goal(None, p.elbow_out("l", hand, 80), 6)]). With both hands on one handle write it for both arms: left to itself an elbow folds in before the body, and that looks broken at once."""
+        a, b, S, g = self.rig.upper, self.rig.fore, self.spot("chest", self.rig.pivot[f"upperarm_{s}"]), 1 if s == "l" else -1
+        ax, d = norm(hand - S), np.linalg.norm(hand - S, axis=1).clip(12, .985 * (a + b))
+        down = norm(np.array([0, -1., 0]) + ax * ax[:, 1:2])
+        x, turned = (a * a - b * b + d * d) / (2 * d), np.radians(np.broadcast_to(np.asarray(degrees, float), len(S)))[:, None]
+        return S + ax * x[:, None] + (down * np.cos(turned) + np.cross(ax, down) * np.sin(turned) * g) * np.sqrt((a * a - x * x).clip(4))[:, None]
+
     def arms(self, arms, **how):
         """Solves the given arms; the ones left out keep hanging still. Returns flow.solve's report."""
         off = solve(self.poses, arms, self.t, **how)

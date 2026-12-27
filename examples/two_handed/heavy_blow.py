@@ -37,8 +37,9 @@ fist = p.from_chest(key(t, .025, (0, -8, -36, 30), (.55, -20, -14, 22), (HIT - .
 haft = norm(key(t, .025, (0, .30, .74, .60), (.55, -.20, .94, -.10), (HIT - .30, -.10, .20, -.97), (HIT - .17, -.08, .35, -.93), (HIT - .07, 0, .92, .38), (HIT, 0, .16, .98), (HIT + .12, .04, -.42, .90), (HIT + .3, .04, -.46, .89), (RISE, .04, -.46, .89), (RISE + .45, .10, .20, .97), (TALL + .05, .40, .88, .25), (END, .42, .88, .22)))
 mark, down = np.array([1, 104., 156.]), np.array([0, -1900., 150.])      # where the head of the weapon lands, and how fast it goes through it
 struck = ease(t, HIT - .10, HIT - .03) * (1 - ease(t, HIT + .06, HIT + .2))
+open_ = 2 * ease(t, HIT - .15, HIT + .05) * (1 - ease(t, RISE + .1, RISE + .5))      # bent over the haft the left elbow folds in before the belly unless it is told where to be
 off = p.arms({"r": Arm(spots=[Goal(0, fist, .6), Goal(78, mark + np.outer(t - HIT, down), pulse(t, HIT, 100))], ways=[Goal("bar", haft, .6), Goal((1, 0, 0), np.tile((0, -1., 0), (len(t), 1)), 1.2 * struck)], bar=(.42, .91, 0), rod=((-34, 96, 3),), calm=.4, strict=30),
-              "l": Arm(bar=(.36, .93, 0), calm=.4, strict=30)}, both=("r", "l", HANDS, 1.))
+              "l": Arm(bar=(.36, .93, 0), calm=.4, strict=30, elbow=[Goal(None, p.elbow_out("l", fist + haft * HANDS, 60), open_)])}, both=("r", "l", HANDS, 1.))
 print("the blow lands", f"{off['r'][1][np.argmin(abs(t - HIT))]:.1f} cm from its mark; the hands leave the haft by at most {max(np.max(x) for x in off['l']) if len(off['l']) else 0:.1f} cm")
 for s in "lr":
     p.fingers(s, (0, grip(s, (5.2, 4.0, 4.6, 6.6)), 0))

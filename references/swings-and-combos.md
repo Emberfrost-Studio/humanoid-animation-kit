@@ -11,6 +11,13 @@ Worked examples: `examples/sword_combo/sword_combo.py` (two cuts), `examples/cut
 - **Overhead**: hands go up on the weapon's side of the head, the lifting elbow at least 20 cm out from its shoulder.
 - **Thrust**: one pose slid along the blade's own line. On line 15 frames before, creep back 3 cm, then 46 cm in 4-5 frames. The angle between blade and travel stays under 35 deg; at 74 it reads as a slash. The point goes 7-9 m/s, not 20-30, and needs no 5-7 times wind-up: what sells it is the straight line, the shoulder behind it and the rear leg stretching (knee under 35 deg by the hit).
 
+## Two hands, two elbows
+**Both elbows point out to their own side in every frame, not only at the hit.** This is the fault people name first and most often: "the elbows go inside him". Every joint can be within its limits and the solver content while an elbow folds in before the chest.
+- Measure the elbow's turn about the line from shoulder to wrist: 0 hangs, + is out, 180 is up. Keep 45-110; `check.py` prints it for both arms ("elbows' side") and fails two hands on one handle under -10 or over 155.
+- Key it: `p.elbow_out(side, wrist, degrees)` as the arm's `elbow` goal, all the time. Wrist limits come second to it.
+- Where the forearms cross (the axe carried round to the far side), lift the upper arm's elbow to 75-95 and hang the lower one at 45-50: 5-7 cm stay between the bones. Less and one arm goes through the other.
+- **An overhead with a long haft**: both fists over the head and a hand's width ahead of it, both elbows open 95-115, the haft hanging down behind, the chest leaning back 12-18 deg, then folding forward 20-28 into the blow. It needs about .3 s more than a wind-up by the shoulder. A haft over the middle of the head goes through a helmet's crest: hold the fists 4-10 cm to the side.
+
 ## The legs under a cut
 - **Step into it, do not sink into it.** The front foot lands 55-65 cm ahead of the rear one, about .1 s before the hit; hips go down only 3-5 cm. Feet close together and hips dropping 12 cm looks like sitting down on the blow.
 - The rear heel is up 35-50 deg at the hit and the rear knee straightens as the hips pass over. After a lunge walk **through** into the next guard: a jump back from 85 cm needs legs nobody has.

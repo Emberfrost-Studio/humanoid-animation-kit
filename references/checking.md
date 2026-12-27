@@ -10,8 +10,10 @@ Cheapest first: numbers (a second), sheets (seconds), moving pictures, the engin
 | `!!` joint beyond a real body | none | move the body or the goal, not the limit. One or two frames up to 3 deg over in a strike are let through |
 | `~` with strain | short, and only in fast moves | an idle or hold should have none at wrist and forearm |
 | elbow turned in or out | not `!!`; "held in an odd place": none for a free arm | give that arm an `elbow` goal, or move the hand: a hand far across the belly drags the elbow in front of the chest. Two hands on a haft may be out 45-65 |
+| elbows' side | two hands on one handle: never under -10 or over 155 (fails), 45-110 in the strikes. A free arm may pass there for a moment | `elbow=[Goal(None, p.elbow_out("l", wrist, 80), 6)]` for that arm, see swings-and-combos.md |
 | open hands on a handle | none (fails) | `p.fingers(side, (0, "grip", 0))`; close .15 s before it takes hold |
 | pops | none, or explained: an impact, a foot swung in a brisk walk (up to 4.5 cm) | a key too many, a straight arm, a foot that lifts too fast |
+| joints that stutter | none in a walk (`--walk` fails on a knee over 40 deg/s); in a blow, only at the hit or as a foot lands | the ankle's height taken from the lowest point of the foot; hips that hit the end of a leg; two keys fighting |
 | foot creeps | under .3 cm (fails at 1) | plant edges, swivel about the wrong point |
 | under the floor | under .5 cm (fails at 1) | |
 | hit: peak against wind-up | 5-7 | timing-and-weight.md |
@@ -41,6 +43,8 @@ Joint limits in degrees, "without strain / at all":
 People obey them. Monsters may break them, on purpose.
 
 **Elbow turned in or out** is how far the elbow is swung about the line from shoulder to wrist, away from hanging below and a little outside. Each joint of an arm can be within its limits and the arm still look broken: a guard with the elbow up in front of the breastbone (127 deg in) had passed every other number and one reviewer, who had looked at the sword.
+
+**Joints that stutter** are the pops too small for the line above: a knee that straightens at 470 deg/s, is braked to 160 for three frames and goes on at 230. No point of the body jumps, every pose is right, and people still see it at once. A smooth movement speeds up once and slows down once; the number is the speed lost and got back.
 
 These checks see one frame or one joint. **They do not see weight and calm over seconds.** A frantic arm, a floating blow and a mace parried like a feather all passed.
 

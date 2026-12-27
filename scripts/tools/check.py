@@ -65,9 +65,24 @@ def main():
         pops = checks.pops(c, hit)
         print("  pops: " + (", ".join(f"{n} {t:.2f} s ({v:.1f} cm)" for n, t, v in pops) or "none"))
         explain += [f"{len(pops)} pops"] if pops else []
+        caught = checks.hitches(c, hit)
+        print("  joints that stutter: " + (", ".join(f"{dict(l='left', r='right')[s]} {j} {t:.2f} s ({v:.0f} deg/s lost and got back)" for j, s, t, v in caught[:8]) or "none"))
+        if args.walk:                                              # nothing hits him in a walk: his knees have no excuse
+            bad += sum(j == "knee" for j, *_ in caught)
+        elif any(v > 60 for *_, v in caught):
+            explain.append(f"{sum(v > 60 for *_, v in caught)} times a joint stutters")
         odd = checks.odd_elbows(c)
         print("  elbows held in an odd place: " + (", ".join(f"{dict(l='left', r='right')[s]} {'out' if v > 0 else 'in'} {abs(v):.0f} deg {a:.2f}-{b:.2f} s" for s, a, b, v in odd) or "none"))
         explain += [f"{len(odd)} times an elbow held in an odd place"] if odd else []
+        sides = checks.inward_elbows(c)
+        print("  elbows' side (0 hangs, 45 to 110 is open to its own side, under -10 or over 155 is wrong): " + ", ".join(
+            f"{dict(l='left', r='right')[s]} {a:.0f} to {b:.0f}" + (" WRONG at " + ", ".join(f"{x:.2f}-{y:.2f}" for x, y in when) if when else "") for s, (a, b, when) in sides.items()))
+        wrong = [when for *_, when in sides.values() if when]
+        held = checks.both_hold(c, rig) if rig else np.zeros(len(c), bool)
+        if sum(held[round(x * c.fps):round(y * c.fps) + 1].any() for when in wrong for x, y in when):      # a free arm may pass there for a moment; two hands on one handle may not
+            bad += len(wrong)
+        elif wrong:
+            explain.append("an elbow points inward or straight up")
         if rig:
             loose = checks.open_hands(c, rig)
             print("  open hands on a handle: " + (", ".join(f"{dict(l='left', r='right')[s]} on the {n} {a:.2f}-{b:.2f} s" for s, n, a, b in loose) or "none"))

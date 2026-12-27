@@ -16,7 +16,7 @@ from .curves import RATE, ease, gauss, hermite5, pchip, smooth
 
 G = 981
 DOUBLE = .20                                        # default: both feet down for this long at each step (a calm walk)
-ARRIVE, LAND = 25, 15                               # cm/s: how fast a foot still goes forward and down as it lands; 0 looks like tiptoeing
+ARRIVE, LAND = 5, 6                                 # cm/s: how fast a foot still goes forward and down as it lands, over the roll onto the sole that has begun by then. More, and the knee jerks at every heel
 
 
 @dataclass
@@ -89,11 +89,14 @@ class _Balance:
             hip = turned @ (rig.pivot[f"thigh_{f}"] - rig.pivot["pelvis"])
             a, h = self.foot[f]["ankle"], self.pelvis + hip
             most = np.minimum(most, a[:, 1] + np.sqrt(np.maximum(long ** 2 - (h[:, 0] - a[:, 0]) ** 2 - (h[:, 2] - a[:, 2]) ** 2, 1)) - hip[:, 1])
-        if isinstance(self, Walk):                                        # the legs' limit falls away within a few frames as a heel lands: he sinks into it beforehand, or the whole body drops on every step
-            most = gauss(most[np.clip(np.arange(n)[:, None] + np.arange(-9, 10), 0, n - 1)].min(1), .025)
+        # Where the legs are too short he sinks into it beforehand and rises out of it slowly: in a walk he goes lower for the whole step. Dipping just where they are short yanks the hips and jerks both knees
+        beat = float(np.median(np.diff([s.strike for s in self.steps]))) if isinstance(self, Walk) else .2
+        wide = round(.6 * beat * RATE)
+        over = np.maximum(height - most, 0)
+        asked, height = height, height - gauss(over[np.clip(np.arange(n)[:, None] + np.arange(-wide, wide + 1), 0, n - 1)].max(1), .2 * beat)
         k = .25                                                           # cm over which the limit takes over
         self.pelvis[:, 1] = -k * np.logaddexp(-height / k, -most / k)
-        return height - self.pelvis[:, 1]
+        return asked - self.pelvis[:, 1]
 
     def foot_turn(self, f, i):
         """(rotation of the foot, of the toes) since the rest pose at sample i."""
@@ -106,6 +109,22 @@ class _Balance:
         r, R, C = self.rig, rx(pitch), rx(cap)
         ball = R @ r.ball
         return min((R @ r.heel)[1], (ball + R @ np.array([0, -(r.sole + r.ball[1]), 0]))[1], (ball + C @ np.array([0, -(r.sole + r.ball[1]), r.toe_length]))[1])
+
+
+def _even(x, at, T, first, last, seconds):
+    """x, rows at the seconds `at` of a stretch that lasts T, smoothed without a corner. first, last: (place, speed) it must have at both ends."""
+    grid = np.arange(-round(.3 * RATE), round((T + .3) * RATE) + 1) / RATE
+    base = lambda q: hermite5(np.clip(q / T, 0, 1), T, *first, 0, *last, 0)
+    rest = gauss(np.interp(grid, at, x - base(at), 0, 0), seconds)
+    return base(at) + np.interp(at, grid, rest) * smooth(at / .08) * smooth((T - at) / .08)
+
+
+def _lifted(high, low, over, clear, k, at, T, first, last):
+    """The ankle's height in the air. The lowest point of a foot goes over from the toes to the heel within two frames as it comes level: an ankle that keeps the same air under it (`high`) stops dead there,
+    and the knee pops. So it goes its own even way, and the whole of that is lifted if a toe would scrape."""
+    high, bump = _even(high, at, T, first, last, min(.05, T / 7)), np.sin(math.pi * np.clip(k, 0, 1)) ** 2
+    need = np.minimum(.35 * clear, over)
+    return high + bump * max(0, ((need - high - low) / np.maximum(bump, .15)).max())
 
 
 class Walk(_Balance):
@@ -126,12 +145,12 @@ class Walk(_Balance):
         r, yaw = self.rig, ry(side * s.out)
         flat = np.array([side * s.x, r.sole, s.z])
         land = .17                                                        # seconds from heel to flat
-        rise = max(s.strike + land + .05, s.off - self.double - .30)      # the heel peels off well before the other foot lands
+        rise = max(s.strike + land + .05, s.off - self.double - .42 * (s.off - s.strike))      # the heel peels off well before the other foot lands
         k = (t - s.strike) / land
         pitch = np.where(k < 1, -s.toe_up * (1 - np.clip(k, -1, 1)) ** 2 * (1 + .6 * np.clip(k, -1, 1)), 0)
         q = np.clip((t - rise) / (s.off - rise), 0, 1.3)
-        pitch = np.where(t > rise, s.lift * q ** 1.75, pitch)                # half of it is there as the other heel lands
-        cap = np.where(t > rise, 24 * np.clip((q - .62) / .38, 0, 1.6) ** 2, np.where(k < 1, pitch, 0))
+        pitch = np.where(t > rise, s.lift * q ** 2.1, pitch)                # half of it is there as the other heel lands
+        cap = np.where(t > rise, 24 * np.clip((q - .52) / .48, 0, 1.6) ** 2.5, np.where(k < 1, pitch, 0))
         heel_at, tip_at = flat + yaw @ r.heel, flat + yaw @ np.array([0, -r.sole, r.ball[2] + r.toe_length])
         ankle = np.empty((len(t), 3))
         for i in range(len(t)):
@@ -165,16 +184,18 @@ class Walk(_Balance):
                 a, p, c = self._stance(st, side, at + np.array([-dt, 0, dt]))
                 ends.append((a[1], (a[1] - a[0]) / dt if st is s else (a[2] - a[1]) / dt, p[1], (p[1] - p[0]) / dt, c[1]))
             (a0, v0, p0, w0, c0), (a1, v1, p1, _, _) = ends
+            w1 = 1.4 * b.toe_up / .17                                    # the foot already comes down at the speed it rolls on with: that carries the ankle forward, and the knee gives softly
             swing_z = hermite5(k, T, a0[2], v0[2], 0, a1[2], v1[2] + ARRIVE, 0)
             swing_x = a0[0] + (a1[0] - a0[0]) * smooth(k) + side * 1.6 * np.sin(math.pi * k) ** 2
             # the foot whips on past toe-off, still hangs toes-down as it passes the other leg (levelled there already, he picks his feet up like a man in mud), and is held toe-up well before it lands
-            peak = min(.11, .055 / T)
-            pit = pchip([0, peak, .30, .50, .70, .88, 1], [p0, p0 + w0 * T * peak * .3, p0 * .86, p0 * .42, -.35 * b.toe_up, -1.06 * b.toe_up, p1], k)
+            peak = min(.17, .078 / T)
+            pit = _even(pchip([0, peak, .30, .50, .70, .88, 1], [p0, p0 + w0 * T * peak * .4, p0 * .86, p0 * .42, -.35 * b.toe_up, -1.25 * b.toe_up, p1], k), t[air] - s.off, T, (p0, w0), (p1, w1), .035)
             tip = pit + (c0 - p0) * (1 - smooth(k / .34)) - 7 * np.sin(math.pi * np.clip((k - .15) / .8, 0, 1)) ** 2
             low = np.array([self._lowest(a, c) for a, c in zip(pit, tip)])
             u, fall = np.clip((k - .6) / .4, 0, 1), LAND * T * .4 / b.clear
             over = b.clear * smooth(k / .4) * ((1 + 2 * u) * (1 - u) ** 2 + fall * u * u * (1 - u))      # up, held, and down onto the heel
-            ankle[air] = np.column_stack([swing_x, over - low, swing_z])
+            high = _lifted(over - low, low, over, b.clear, k, t[air] - s.off, T, (a0[1], v0[1]), (a1[1], v1[1] - LAND))
+            ankle[air] = np.column_stack([swing_x, high, swing_z])
             pitch[air], cap[air] = pit, tip
             out[air] = s.out + (b.out - s.out) * smooth(k)
         return dict(ankle=ankle, pitch=pitch, cap=cap, yaw=side * out, down=down, steps=mine)
@@ -197,11 +218,13 @@ class Walk(_Balance):
         total = self.load["l"] + self.load["r"]
         assert total.min() > .98, f"nothing under the body at {t[total.argmin()]:.2f} s"
 
-    def ride(self, low=74.4, high=77.2):
-        """The rise and fall of a walk (hip joints above the ankle's height): still falling as a heel lands, lowest a tenth of a second later, highest as the legs pass."""
+    def ride(self, low=76.8, high=79.2):
+        """The rise and fall of a walk (hip joints above the ankle's height): one even wave a step, still falling as a heel lands, lowest a tenth of a step later, highest as the legs pass.
+        Any corner in it is a jerk in both knees."""
         beats = [s.strike for s in self.steps]
-        knots = [k for a, b in zip(beats, beats[1:]) for k in ((a + .14 * (b - a), low), (a + .68 * (b - a), high))]
-        return self.rig.sole + gauss(pchip(*zip(*knots), self.t), .03)
+        at = [a + k * (b - a) for a, b in zip(beats, beats[1:]) for k in (.1, .6)]
+        turn = np.interp(self.t, at, np.arange(len(at)))                  # each whole number a turning point
+        return self.rig.sole + gauss(low + (high - low) * (1 - np.cos(math.pi * turn)) / 2, .03)
 
 
 class Stand(_Balance):
@@ -263,12 +286,12 @@ class Stand(_Balance):
             way = p1[1] - p0[1]
             v1 = v1 + ARRIVE * way * [1, 0, 1] / max(np.linalg.norm(way), 1e-6)
             x, z = (hermite5(k, T, p0[1][j], v0[j], 0, p1[1][j], v1[j], 0) for j in (0, 2))
-            pit = pchip([0, .16, .5, .8, 1], [q0[1], q0[1] + w0 * T * .06, .45 * q0[1] + .3 * q1[1], .9 * q1[1] + .1 * q0[1], q1[1]], k)
+            pit = _even(pchip([0, .16, .5, .8, 1], [q0[1], q0[1] + w0 * T * .06, .45 * q0[1] + .3 * q1[1], .9 * q1[1] + .1 * q0[1], q1[1]], k), t[air] - a.off, T, (q0[1], w0), (q1[1], (q1[2] - q1[1]) / dt), .025)
             tip = pit + (c0[1] - q0[1]) * (1 - smooth(k / .35)) + (c1[1] - q1[1]) * smooth((k - .55) / .45)
             low = np.array([self._lowest(p, c) for p, c in zip(pit, tip)])
             u, fall = np.clip((k - .55) / .45, 0, 1), LAND * T * .45 / b.clear
             over = b.clear * smooth(k / .45) * ((1 + 2 * u) * (1 - u) ** 2 + fall * u * u * (1 - u))
-            ankle[air] = np.column_stack([x, over - low, z])
+            ankle[air] = np.column_stack([x, _lifted(over - low, low, over, b.clear, k, t[air] - a.off, T, (p0[1][1], v0[1]), (p1[1][1], v1[1] - LAND)), z])
             pitch[air], cap[air] = pit, tip
             turn = (y1[1] - y0[1] + 180) % 360 - 180
             yaw[air] = y0[1] + turn * smooth(k / .9)                      # it points where it will stand before it lands

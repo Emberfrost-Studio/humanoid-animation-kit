@@ -30,6 +30,7 @@ Part names: pelvis, spine_1.., neck_1.., head, and with `_l` or `_r`: clavicle, 
 - Loose goals all the time, exact ones for an instant. Many exact goals make blocky arms.
 - `bar`: how the handle lies in the hand; also give it to `held`. `rod=((-15, 92, 2),)`: from 15 cm behind the fist to 92 before it, 2 thick: kept out of body and floor. `calm` straightens the wrist, `strict` hardens the joint limits (4 normal, 10 for fast swings), `still` smooths.
 - `elbow=[Goal(None, rows, .6)]`: where the elbow shall be. The solver keeps elbows from standing in front of the chest or out like a wing by itself (`elbow_side` in `arms.py`), but not from looking dull or wide: a guard with raised fists wants the goal (`examples/first_clip`), and so does a free arm whose forearm dips into the belly: `p.from_chest((24, -25, 2))` lets the left one hang (`examples/cut_thrust`).
+- `p.elbow_out("l", wrist, 80)`: rows for that goal, the elbow turned 80 degrees out from hanging. **With both hands on one handle write it for both arms** (weight 6-60, less where only the pose matters).
 - `fastest` (23 m/s) caps the weapon's end without a word. A quick one-handed cut wants 30, a game's fastest 46.
 - Seconds of work: two arms over 3 s take 3-10 s. `stages=((5, 30), (10, 15))` is a quick draft; add `(22, 20)` for blows.
 - Contact missed by more than 2-5 cm: he cannot reach. Move feet, chest, or the target.
