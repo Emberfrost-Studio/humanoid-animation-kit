@@ -1,11 +1,13 @@
 """Prints everything hak/checks.py can say about clips, and fails (exit code 1) when something is beyond a real body.
 
-    python check.py clip.npz [more.npz] [--rig rig.json] [--walk] [--hit .55-.70] [--every] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper]
+    python check.py clip.npz [more.npz] [--rig rig.json] [--walk] [--hit .55-.70] [--every] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper] [--speed 1.5] [--ends idle.npz]
 Any Python 3.10+ with numpy; Blender brings one: <blender>/<version>/python/bin/python. --hit: a time in which he is thrown about; joints may be whipped faster then.
 --partner: a second person in the same space: how near the two bodies come (under 0 they are inside each other).
 --like: a clip people approved: joints fail only where they go further than it does. For a game's blows, whose wrists may do more than real ones.
 --eye: a game's camera, ahead,up in metres from the head bone: how straight each blow runs across the player's screen.
---upper: the clip owns only chest and arms, legs and hips come from the game: they are not judged."""
+--upper: the clip owns only chest and arms, legs and hips come from the game: they are not judged.
+--speed: how many times faster the game plays it. Frames, speeds, times and --hit are then the player's.
+--ends: the clip that follows, an idle after a draw: the last pose must be its first."""
 import argparse
 import sys
 from pathlib import Path
@@ -49,19 +51,19 @@ def own_limbs(c):
 
 def main():
     ap = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter, description=__doc__)
-    ap.add_argument("clips", nargs="+"), ap.add_argument("--rig"), ap.add_argument("--walk", action="store_true"), ap.add_argument("--hit"), ap.add_argument("--every", action="store_true"), ap.add_argument("--partner"), ap.add_argument("--like"), ap.add_argument("--eye"), ap.add_argument("--upper", action="store_true")
+    ap.add_argument("clips", nargs="+"), ap.add_argument("--rig"), ap.add_argument("--walk", action="store_true"), ap.add_argument("--hit"), ap.add_argument("--every", action="store_true"), ap.add_argument("--partner"), ap.add_argument("--like"), ap.add_argument("--eye"), ap.add_argument("--upper", action="store_true"), ap.add_argument("--speed", type=float, default=1.), ap.add_argument("--ends")
     args = ap.parse_args()
     rig, bad, explain = Rig(args.rig) if args.rig else None, 0, []
     like = checks.furthest(Clip.load(args.like)) if args.like else None
     for path in args.clips:
-        c = Clip.load(path)
+        c = Clip.load(path).played(args.speed)
         hit = tuple(float(x) for x in args.hit.split("-")) if args.hit else None
         rows = checks.joint_report(c, hit, args.every, like)
         legs = ("hip", "knee", "ankle", "left foot", "right foot") if args.upper else ()
         rows = [x for x in rows if not legs or not x[1].startswith(legs)]
         hard = sum(h for h, _ in rows)
         bad += hard
-        print(f"\n{path}: {len(c)} frames at {c.fps}, {(len(c) - 1) / c.fps:.2f} s, events {c.events or 'none'}")
+        print(f"\n{path}: {len(c)} frames at {c.fps:g}, {(len(c) - 1) / c.fps:.2f} s, events {c.events or 'none'}")
         print(f"  joints: {hard or 'nothing'} beyond a real body, {len(rows) - hard} only with strain")
         for h, x in rows:
             print(("   !! " if h else "    ~ ") + x)
@@ -141,8 +143,12 @@ def main():
             print(f"  loop: the last frame is {cm:.2f} cm and {deg:.2f} degrees from the first")
             bad += cm > .3 or deg > 1
         else:
-            cm, deg = checks.seam(c)
-            print(f"  last pose against the first: {cm:.1f} cm, {deg:.0f} degrees at the worst joint (a clip that goes back to its guard: under 2 cm)")
+            cm, deg = checks.seam(c, *(Clip.load(args.ends), ("thigh", "calf", "foot", "pelvis") if args.upper else ()) if args.ends else ())
+            if args.ends:
+                bad += cm > 2 or deg > 5
+                print(f"  {'!! ' * (cm > 2 or deg > 5)}last pose against the start of {Path(args.ends).name}: {cm:.1f} cm, {deg:.0f} degrees at the worst place (over 2 cm or 5 degrees it jumps there)")
+            else:
+                print(f"  last pose against the first: {cm:.1f} cm, {deg:.0f} degrees at the worst joint (a clip that goes back to its guard: under 2 cm; one that ends elsewhere: give --ends)")
             still = np.linalg.norm(c.at[-1] - c.at[-2], axis=-1).max() * c.fps if len(c) > 1 else 0
             if still > 60:
                 explain.append(f"something still moves at {still / 100:.1f} m/s on the last frame")
@@ -160,7 +166,7 @@ def main():
         print("  his own limbs: " + (", ".join(f"{a} {-d:.1f} cm inside {b} at {t:.2f} s" for d, a, b, t in deep[:6]) or "clear of each other"))
         bad += sum(d < -6 for d, *_ in deep)
         if args.partner:
-            o = Clip.load(args.partner)
+            o = Clip.load(args.partner).played(args.speed)
             n = min(len(c), len(o))
             A, B = capsules(c), capsules(o)
             near = sorted(((g := gap(tuple(x[:n] if hasattr(x, "__len__") else x for x in a), tuple(x[:n] if hasattr(x, "__len__") else x for x in b)))[(i := int(np.argmin(g)))], na, nb, i / c.fps) for na, a in A.items() for nb, b in B.items())

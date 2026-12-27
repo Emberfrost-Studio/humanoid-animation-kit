@@ -3,11 +3,13 @@
 Cheapest first: numbers (a second), sheets (seconds), moving pictures, the engine. **A clip that fails the numbers is not shown to anyone. A clip that passes them is not good yet.**
 
 ## 1. Numbers
-`python scripts/tools/check.py clip.npz --rig rig.json [--walk] [--hit a-b] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper]`
+`python scripts/tools/check.py clip.npz --rig rig.json [--walk] [--hit a-b] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper] [--speed 1.5] [--ends idle.npz]`
 
 - `--like`: a clip people approved. Joints then fail only where they go further than it does. A game's blow may bend a wrist more than a real one, but there is a point where it looks insane, and an approved clip says where.
 - `--eye ahead,up`: the game's camera in metres from the head bone. Prints each blow's way across the player's screen.
 - `--upper`: the clip owns chest and arms only; legs and hips are not judged.
+- `--speed`: how many times faster the game plays the clip. A draw 1.1 s long that plays in .47 s is 2.34 times as fast as the file says; judge it, and write `--hit`, in the player's time.
+- `--ends idle.npz`: the clip that follows. A draw or a change of stance does not come back to its first pose; its last one, weapon included, must be the first of the next clip within 2 cm and 5 degrees.
 - **A clip made elsewhere**: `blender -b --factory-startup --python scripts/blender/read_clip.py -- attack.fbx rigs/hero.json out/attack.npz --event "hit 1=1.05" --held sword,weapon_r,r,+y,+z,78,14` makes a clip of any animation on your skeleton (.fbx, .glb, .blend). Every old clip can be checked, and be the measure for `--like`.
 
 | It prints | Must be | If not |

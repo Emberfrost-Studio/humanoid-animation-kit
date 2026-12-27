@@ -71,6 +71,17 @@ popped = lambda c: [r for r in checks.run_outs(c) if min(r[2].values()) > .5]
 assert popped(arm) and not popped(combo) and not popped(heavy), "run_outs"
 assert all(r[3] < 3 for r in checks.run_outs(heavy)) and len(checks.run_outs(heavy)) == 2, "both fists stay on the handle"
 
+# played twice as fast: half the frames, twice the speed, the same poses at both ends
+fast, tip = combo.played(2), next(n for n in checks.tips(combo) if n.endswith(" tip"))
+assert abs(len(fast) - len(combo) / 2) <= 1 and abs(checks.motion(fast)[tip]["metres"] / checks.motion(combo)[tip]["metres"] - 2) < .15, "played"
+assert abs(fast.at[-1] - combo.at[-1]).max() < 1e-6 and abs(np.linalg.det(fast.A) - 1).max() < 1e-6, "played keeps the ends, and turns stay turns"
+# the next clip begins where this one ends, or it jumps
+rest = copy.deepcopy(combo)
+rest.at, rest.A, rest.props = rest.at[-1:], rest.A[-1:], {n: {**p, "at": p["at"][-1:], "R": p["R"][-1:]} for n, p in rest.props.items()}
+assert max(checks.seam(combo, rest)) < .1 and checks.seam(heavy, rest)[0] > 5, "seam to the next clip"
+rest.props[next(iter(rest.props))]["at"] += 4
+assert checks.seam(combo, rest)[0] > 4, "a weapon that lies elsewhere counts"
+
 # a level cut that wobbles on the player's screen
 bent = copy.deepcopy(combo)
 name = next(iter(bent.props))

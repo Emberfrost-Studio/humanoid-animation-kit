@@ -475,10 +475,17 @@ def restarts(c, least=.7, slow=3., apart=.6):
     return out
 
 
-def seam(c):
-    """How far a loop's last frame is from its first: (cm, without the level travel; degrees)."""
-    P, Z = c.at[0] - c.at[0, 0] * [1, 0, 1], c.at[-1] - c.at[-1, 0] * [1, 0, 1]
-    q = np.einsum("pji,pjk->pik", c.A[0], c.A[-1])
+def seam(c, other=None, leave=()):
+    """How far the last frame is from its own first, or from the first of another clip that follows it: (cm, without the level travel; degrees). leave: how the names of parts begin that do not count."""
+    o = other or c
+    both = [n for n in c.parts if n in o.parts and not n.startswith(tuple(leave))]
+    i, j = [o.parts.index(n) for n in both], [c.parts.index(n) for n in both]
+    P, Z = o.at[0, i] - o.at[0, 0] * [1, 0, 1], c.at[-1, j] - c.at[-1, 0] * [1, 0, 1]
+    q = np.einsum("pji,pjk->pik", o.A[0, i], c.A[-1, j])
+    for n in o.props if other else ():
+        if n in c.props:                                       # the weapon must lie the same way, too
+            P, Z = np.vstack([P, o.props[n]["at"][0] - o.at[0, 0] * [1, 0, 1]]), np.vstack([Z, c.props[n]["at"][-1] - c.at[-1, 0] * [1, 0, 1]])
+            q = np.concatenate([q, (o.props[n]["R"][0].T @ c.props[n]["R"][-1])[None]])
     return float(np.linalg.norm(P - Z, axis=1).max()), float(np.degrees(np.arccos(np.clip((np.trace(q, axis1=1, axis2=2) - 1) / 2, -1, 1))).max())
 
 

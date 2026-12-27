@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .arms import norm
 from .body import Pose, Rig
 
 
@@ -62,6 +63,27 @@ class Clip:
         c.props = {n: {**p, "at": d[f"prop_{n}_at"].astype(float), "R": d[f"prop_{n}_R"].astype(float)} for n, p in h["props"].items()}
         c.down = {f: d[f"down_{f}"] for f in "lr" if f"down_{f}" in d}
         return c
+
+    def played(self, speed):
+        """What the player sees when the game plays it `speed` times faster: the same rate, fewer frames."""
+        if speed == 1:
+            return self
+        x = np.linspace(0, len(self) - 1, max(round((len(self) - 1) / speed), 1) + 1)
+        i = np.minimum(x.astype(int), len(self) - 2)
+
+        def at(v):
+            k = (x - i).reshape(-1, *[1] * (v.ndim - 1))
+            return v[i] * (1 - k) + v[i + 1] * k
+
+        def turn(v):                                                  # the mean of two turns, made a turn again
+            a, _, b = np.linalg.svd(at(v))
+            return a @ b
+        fast = Clip()
+        fast.__dict__.update(self.__dict__)
+        fast.at, fast.A, fast.fingers = at(self.at), turn(self.A), {b: norm(at(v)) for b, v in self.fingers.items()}
+        fast.props = {n: {**p, "at": at(p["at"]), "R": turn(p["R"])} for n, p in self.props.items()}
+        fast.down, fast.events = {f: v[np.round(x).astype(int)] for f, v in self.down.items()}, {n: s / speed for n, s in self.events.items()}
+        return fast
 
     def repeated(self, times):
         """A loop played several times in a row, travelling on."""
