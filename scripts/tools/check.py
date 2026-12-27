@@ -94,6 +94,13 @@ def main():
         if args.walk:
             for n, v in checks.walk(c).items():
                 print(f"    {n:<48}" + (f"{v[0]:.0f} to {v[1]:.0f}" if isinstance(v, tuple) else f"{v:.1f}"))
+                if "toes leave" in n and v < 48:
+                    explain.append(f"no push-off: {n} {v:.0f} (people: 55-65)")
+            if c.loop:
+                print("    left leg, each tenth of the cycle from its heel's landing; under it a usual easy walk")
+                for n, two in checks.gait(c).items():
+                    for name, row in zip((n, ""), two):
+                        print(f"      {name:<16}" + "".join(f"{x:5.0f}" for x in row))
         deep = [x for x in own_limbs(c) if x[0] < -2.5]
         print("  his own limbs: " + (", ".join(f"{a} {-d:.1f} cm inside {b} at {t:.2f} s" for d, a, b, t in deep[:6]) or "clear of each other"))
         bad += sum(d < -6 for d, *_ in deep)

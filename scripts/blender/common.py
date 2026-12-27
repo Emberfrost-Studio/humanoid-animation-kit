@@ -214,7 +214,7 @@ def _join(objs, name):
 def prop_mesh(name, kind, size, scale):
     """A grey stand-in in the prop's own axes (side, along, edge; metres)."""
     k = 1 / scale
-    if kind in ("sword", "axe", "mace", "staff"):
+    if kind in ("sword", "axe", "double axe", "mace", "staff"):
         length, back, wide, thick = (x * k for x in size)
         steel, wood = (.80, .82, .86, 1), (.28, .18, .10, 1)
         parts = [box(name, (-.013, -back, -.016), (.013, .11 if kind == "sword" else length, .016), wood)]
@@ -222,6 +222,11 @@ def prop_mesh(name, kind, size, scale):
             parts += [box("g", (-.018, .10, -.10), (.018, .125, .10), (.55, .42, .16, 1)), box("b", (-thick / 2, .125, -wide / 2), (thick / 2, length * .93, wide / 2), steel), box("t", (-thick / 3, length * .93, -wide / 5), (thick / 3, length, wide / 5), steel)]
         elif kind == "axe":
             parts += [box("b", (-.012, length - .20, -.02), (.012, length - .02, .17), steel)]
+        elif kind == "double axe":                                                 # width: across both edges; the head is nine tenths as tall
+            tall = .9 * wide
+            v = [(x, length - y * tall, s * z * wide / 2) for s in (-1, 1) for x in (-.012, .012) for y, z in ((.35, .1), (0, .82), (.5, 1), (1, .82), (.65, .1))]
+            f = [q for o in (0, 10) for q in ((o, o + 1, o + 2, o + 3, o + 4), (o + 9, o + 8, o + 7, o + 6, o + 5), *((o + i, o + (i + 1) % 5, o + (i + 1) % 5 + 5, o + i + 5) for i in range(5)))]
+            parts += [solid("b", v, f, steel)]
         elif kind == "mace":
             parts += [box("b", (-.05, length - .10, -.05), (.05, length, .05), steel)]
         return _join(parts, name)

@@ -221,6 +221,20 @@ def seam(c):
     return float(np.linalg.norm(P - Z, axis=1).max()), float(np.degrees(np.arccos(np.clip((np.trace(q, axis1=1, axis2=2) - 1) / 2, -1, 1))).max())
 
 
+USUAL = {"thigh ahead": (20, 16, 8, -2, -12, -20, -15, 2, 16, 22), "knee bent": (4, 17, 16, 9, 6, 11, 36, 60, 45, 12), "ankle, toes up": (0, -4, 3, 6, 9, 7, -16, -8, 0, 1)}
+
+
+def gait(c):
+    """One loop of a walk at each tenth of the cycle from the left heel's landing: {joint: (his degrees, a usual healthy adult's at an easy pace)}. A stylised walk may differ; know where and why."""
+    at = np.flatnonzero(~np.roll(c.down["l"][:-1], 1) & c.down["l"][:-1]) if "l" in c.down else []
+    n, first = len(c) - 1, int(at[0]) if len(at) else 0
+    k = (first + np.arange(10) * n / 10).round().astype(int) % n
+    ahead = norm(c.axes("pelvis")[..., 2].mean(0) * [1, 0, 1])
+    lean = lambda a, b: (lambda v: np.degrees(np.arctan2(v @ ahead, -v[:, 1])))(c.place(b) - c.place(a))[k]
+    thigh, shin, J = lean("thigh_l", "calf_l"), lean("calf_l", "foot_l"), joints(c)
+    return {n_: (his, USUAL[n_]) for n_, his in (("thigh ahead", thigh), ("knee bent", thigh - shin), ("ankle, toes up", J["ankle", "l"]["ankle, toes up"][k]))}
+
+
 def walk(c):
     """What people judge a walk by: step length and width, the knee as the heel lands, elbow and upper arm range, bob and sway."""
     J, out = joints(c), {}
@@ -244,6 +258,14 @@ def walk(c):
         near &= c.down.get(s, near) & ~c.down.get("r" if s == "l" else "l", ~near)
         if near.any():
             out[f"{n} knee as the other passes, deg"] = float(k[near].min())
+    for s, n, q in (("l", "left", "r"), ("r", "right", "l")):       # the push: a rear foot that is only picked up makes him trudge, though every joint is fine
+        if len(c.down) < 2:
+            break
+        off, on = np.flatnonzero(c.down[s][:-1] & ~c.down[s][1:]), np.flatnonzero(~c.down[q][:-1] & c.down[q][1:]) + 1
+        if len(off):
+            out[f"{n} heel up as its toes leave, deg"] = float(-np.degrees(np.arcsin(np.clip(c.axes(f"foot_{s}")[off, 1, 1], -1, 1))).min())
+        if len(on):
+            out[f"{n} knee as the other heel lands, deg"] = float(J["knee", s]["knee, bent"][on].max())
     if c.loop:                                                      # arm against the opposite leg, by the slowest wave of each
         wave = lambda b, a: np.angle(np.fft.rfft((lambda u: np.arctan2(u @ ahead, -u[:, 1]))(norm(c.place(b) - c.place(a)))[:-1])[1])
         late = np.degrees(wave("calf_l", "thigh_l") - wave("forearm_r", "upperarm_r"))

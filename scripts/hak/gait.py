@@ -27,7 +27,7 @@ class Step:
     x: float = 5.5                                  # and out from the middle line, cm. Real walks keep the feet within 5-12 cm of one line across; 17+ waddles
     out: float = 7                                  # toe-out, degrees
     toe_up: float = 13                              # at landing
-    lift: float = 38                                # the foot's pitch as the toe leaves
+    lift: float = 58                                # the foot's pitch as the toe leaves
     clear: float = 3.6                              # the sole's height over the floor in the swing before it
     off: float = None                               # second the toe leaves; default: DOUBLE after the next foot lands
     take: tuple = None                              # ((second, share), ...) of the weight it takes from the foot before, for a stop
@@ -89,6 +89,8 @@ class _Balance:
             hip = turned @ (rig.pivot[f"thigh_{f}"] - rig.pivot["pelvis"])
             a, h = self.foot[f]["ankle"], self.pelvis + hip
             most = np.minimum(most, a[:, 1] + np.sqrt(np.maximum(long ** 2 - (h[:, 0] - a[:, 0]) ** 2 - (h[:, 2] - a[:, 2]) ** 2, 1)) - hip[:, 1])
+        if isinstance(self, Walk):                                        # the legs' limit falls away within a few frames as a heel lands: he sinks into it beforehand, or the whole body drops on every step
+            most = gauss(most[np.clip(np.arange(n)[:, None] + np.arange(-9, 10), 0, n - 1)].min(1), .025)
         k = .25                                                           # cm over which the limit takes over
         self.pelvis[:, 1] = -k * np.logaddexp(-height / k, -most / k)
         return height - self.pelvis[:, 1]
@@ -128,7 +130,7 @@ class Walk(_Balance):
         k = (t - s.strike) / land
         pitch = np.where(k < 1, -s.toe_up * (1 - np.clip(k, -1, 1)) ** 2 * (1 + .6 * np.clip(k, -1, 1)), 0)
         q = np.clip((t - rise) / (s.off - rise), 0, 1.3)
-        pitch = np.where(t > rise, s.lift * q ** 2, pitch)
+        pitch = np.where(t > rise, s.lift * q ** 1.75, pitch)                # half of it is there as the other heel lands
         cap = np.where(t > rise, 24 * np.clip((q - .62) / .38, 0, 1.6) ** 2, np.where(k < 1, pitch, 0))
         heel_at, tip_at = flat + yaw @ r.heel, flat + yaw @ np.array([0, -r.sole, r.ball[2] + r.toe_length])
         ankle = np.empty((len(t), 3))
@@ -165,9 +167,9 @@ class Walk(_Balance):
             (a0, v0, p0, w0, c0), (a1, v1, p1, _, _) = ends
             swing_z = hermite5(k, T, a0[2], v0[2], 0, a1[2], v1[2] + ARRIVE, 0)
             swing_x = a0[0] + (a1[0] - a0[0]) * smooth(k) + side * 1.6 * np.sin(math.pi * k) ** 2
-            # the foot whips on past toe-off, comes level as it passes the other leg, and is held toe-up well before it lands
+            # the foot whips on past toe-off, still hangs toes-down as it passes the other leg (levelled there already, he picks his feet up like a man in mud), and is held toe-up well before it lands
             peak = min(.11, .055 / T)
-            pit = pchip([0, peak, .30, .50, .68, .86, 1], [p0, p0 + w0 * T * peak * .45, p0 * .58, 7, -.45 * b.toe_up, -1.06 * b.toe_up, p1], k)
+            pit = pchip([0, peak, .30, .50, .70, .88, 1], [p0, p0 + w0 * T * peak * .3, p0 * .86, p0 * .42, -.35 * b.toe_up, -1.06 * b.toe_up, p1], k)
             tip = pit + (c0 - p0) * (1 - smooth(k / .34)) - 7 * np.sin(math.pi * np.clip((k - .15) / .8, 0, 1)) ** 2
             low = np.array([self._lowest(a, c) for a, c in zip(pit, tip)])
             u, fall = np.clip((k - .6) / .4, 0, 1), LAND * T * .4 / b.clear

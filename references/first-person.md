@@ -1,6 +1,6 @@
 # A third-person clip seen through its own eyes
 
-One set of full-body clips for everybody: what the player sees is what his opponent sees. Swings can then be read and timed fairly, and there is only one set to make. The price is that every clip must work from both places. Look at it with `render.py --views eyes,three_quarter --rig rig.json --fov 90`.
+One set of full-body clips for everybody: what the player sees is what his opponent sees. Swings can then be read and timed fairly, and there is only one set to make. The price is that every clip must work from both places. Look at it with `render.py --views eyes,three_quarter --rig rig.json --fov 90`; with `--eye ahead,up` (metres from the head bone) it is the game's own camera: level, 16:9, `--fov` its height, the head hidden.
 
 ## Camera
 - It sits at the eye of the full body and follows the head **by position only**, smoothed. Its rotation comes from the player's input. Parented to the head it rolls and shakes.
@@ -28,4 +28,4 @@ One set of full-body clips for everybody: what the player sees is what his oppon
 A reviewer for each view, separately: whoever judges both excuses one with the other. Body sizes differ: a forearm 5% longer moves the hands 2 cm, so fit held things to the hand, not to the world.
 
 ## Layers in the engine
-Legs and hips from the walk, everything from the upper spine up from the action. Give walking, actions and drawing separate speed parameters; one shared parameter lets walking speed change the swing. Clips that only change the hands (draw, put away) carry no spine keys, or the camera jerks as they take over.
+Legs and hips from the walk, everything from the upper spine up from the action. Write such actions with `UpperBody` (`performance.py`): it takes the standing pose the engine gives and moves only chest, arms and hands; `.eye` is where the camera is on every sample, so write hands and weapon from it. Give walking, actions and drawing separate speed parameters; one shared parameter lets walking speed change the swing. Clips that only change the hands (draw, put away) carry no spine keys, or the camera jerks as they take over.

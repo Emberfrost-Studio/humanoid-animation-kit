@@ -12,14 +12,18 @@ Examples: `examples/walk/walk.py` (calm, brisk, heavy), `examples/run/run.py`. L
 
 - **Free arms hang and swing from the shoulder**, each with the opposite foot, a little after it (.05 s). Elbow about 10-17 deg at the back, 24-40 at the front. Arms bowed out, held behind, or bent and still are rejected every time.
 - **Feet near one line**: 5-6 cm out from the middle each. From 17 cm between the feet it waddles; 27-33 only for a huge armoured body.
-- The foot arrives still moving a little (25 cm/s ahead, 15 down), heel first, flat after .17 s. The heel is up well before the other foot lands. Toe-off about 38 deg.
-- Hips are lowest .1 s after the heel lands and highest as the legs pass. Knee never straighter than 8 deg, or it snaps. **But the standing leg must come near straight as the other passes: 13-20 deg.** At 32-36 everything else can be right and he still sneaks; raise the hips (`ride(low, high)`) before you touch anything else. Rear knee as the other heel lands: about 30.
+- The foot arrives still moving a little (25 cm/s ahead, 15 down), heel first, flat after .17 s. The heel is up well before the other foot lands (about 25 deg as it lands).
+- **He pushes off: the rear foot is pitched 55-65 deg as its toes leave the floor**, and still hangs toes-down as it swings past the other leg. At 35 he only picks his feet up, as if out of mud, while every joint is within its limits. `check.py --walk` prints it.
+- Hips are lowest .1 s after the heel lands and highest as the legs pass. Knee never straighter than 8 deg, or it snaps. **But the standing leg must come near straight as the other passes: 13-20 deg.** At 32-36 everything else can be right and he still sneaks; raise the hips (`ride(low, high)`) before you touch anything else. Rear knee as the other heel lands: 11 in life, up to 30 here. More than that: hips too low or too far back (`low`, `high`, `ahead` in the example).
 - Hips yaw about 4 deg with the legs, drop 2.6 on the free side; the chest turns against them, 3-4 deg; the head stays calm.
 - Mood is a dose of the same walk: swing, lean, bob, beat. A grim man takes about a third of a brisk man's swing.
 - Tired: .57-.65 s a step, 56 and 60 cm (left and right differ a little), chest 17 deg forward, head 27, arms two thirds of the calm swing, feet 2 cm off the floor, `ride(73.9, 79.9)`, `ahead` -1.5.
 - Walking backward: toes first, feet almost on one line, 60% of the speed. Sideways: small steps, feet do not cross.
 - First and last step: the standing leg pushes off, the other leg catches. Without this the hips sink over one leg and the knee bends to 60.
 - Loops: whole number of frames a step, solved with two cycles before and after and cut from the middle.
+
+## Held against real walking
+`check.py clip.npz --walk` prints thigh, knee and ankle at each tenth of the cycle above those of a usual easy walk. Read it **on the real character** before showing anybody: a box figure hides feet, hands and clothes. Biggest differences first; ten degrees are style, thirty are a fault. Quoted hip angles in books include about 10 deg that the pelvis leans; the table here is the thigh against the vertical.
 
 ## Run
 420 cm/s, .33 s a step, foot down .19 s (**always less than a step**: the rest is flight). Landing 25 cm ahead of the hip, 4.5 cm out. Thigh 16 deg behind to 53 ahead, knee folds to 110, foot pitched 56 at toe-off. Elbows stay bent about 85 and pump. **The arms go with the thigh, not with the footfall**: the thigh is farthest ahead .08 s before its foot lands, and the opposite fist with it. Timed to the footfall they are a quarter of a cycle late, and the run looks drunk without anyone being able to say why. Lean 9-20. For a crowd make several different runs and shift them; no two in step.
@@ -52,5 +56,9 @@ Down: .8 s a step, on the ball with the toes 20 deg down, heel follows in .25 s;
 | glides | ground speed is not the clip's | use the printed speed |
 | tiptoes | the foot lands with no speed | ARRIVE and LAND in `gait.py` |
 | skates (run) | height as a sine | free fall between pushes (`Run`) |
+| trudges, lifts his feet | no push-off: the rear foot leaves at 35 deg | `Step.lift` 55-63 |
+| hands like claws in a calm walk | thumbs standing off | the `relaxed` set, thumb beside the index finger |
+| drops onto every step | the hips cannot stay up as the front heel lands, and fall 2 cm in 4 pictures | shorter stride, hips further back (`ahead`), `Walk` sinks into it beforehand |
+| thumb goes through the thigh | hands too near | `hanging(out=11)` |
 | shaking chest at the start | first steps faster than the gait's own beat | plan steps, cap the cadence |
 | jumps to the loop's start | cycle not a whole number of frames | round the beat |

@@ -8,6 +8,8 @@
     p.save("clips/slash.npz", fps=30, events={"hit": .62})
 
 The order matters: the feet and the trunk make the motion, the arms only carry it out. Look at the clip with the arms hanging first."""
+from types import SimpleNamespace
+
 import numpy as np
 
 from . import hands
@@ -160,3 +162,30 @@ class Performance:
         c = self.clip(**kw)
         c.save(path)
         return c
+
+
+class UpperBody(Performance):
+    """For an engine that plays actions on the upper body only, over its own walking: the action owns the chest, the arms and the hands, everything else stays as `base`, one Pose the engine gives
+    (its standing pose, or the bones as it had them). chest: (yaw, pitch, roll) on top of base's own, a row a sample. Neck and head move with the chest but keep their turn, as under an aim rig.
+    eye: the camera's place in the rest pose, kept against the head; .eye is where it is, a row a sample: write hands and weapon from it."""
+
+    def __init__(self, rig, t, base, chest, shrug=None, eye=None):
+        n = len(t)
+        self.rig, self.t, self.base, self.props = rig, t, base, {}
+        self.chest, self.shrug = np.broadcast_to(np.asarray(chest, float), (n, 3)), shrug if shrug is not None else np.zeros((n, 4))
+        self.hips, self.short = np.zeros((n, 3)), np.zeros(n)
+        self.feet = SimpleNamespace(foot={f: dict(down=np.ones(n, bool)) for f in "lr"})
+        self.poses = []
+        for c, (lu, la, ru, ra) in zip(self.chest, self.shrug):
+            p = Pose(rig)
+            p.R, p.at = dict(base.R), dict(base.at)
+            p.place(rig.chest, turn(*c) @ base.R[rig.chest])
+            for b in (*rig.necks, "head"):
+                p.place(b, base.R[b])
+            for s, g, up, ahead in (("l", 1, lu, la), ("r", -1, ru, ra)):
+                p.place(f"clavicle_{s}", p.R[rig.chest] @ rz(g * up) @ ry(-g * ahead))
+                p.at[f"upperarm_{s}"] = p.at_point(f"clavicle_{s}", rig.pivot[f"upperarm_{s}"])
+            self.poses.append(p)
+        self.eye = self.spot("head", rig.J["head_tip"] if eye is None else eye)
+        for s in "lr":
+            self._loose(s)

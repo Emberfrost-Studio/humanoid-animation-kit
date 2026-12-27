@@ -31,7 +31,7 @@ def grip(s, wide=3.2):
 
 
 SETS = {
-    "relaxed": lambda s: bent(s, [(16, 24, 12), (22, 30, 16), (28, 34, 18), (34, 36, 18)]),
+    "relaxed": lambda s: bent(s, [(16, 24, 12), (22, 30, 16), (28, 34, 18), (34, 36, 18)], ((.78, .33, .53), (.93, .10, .36), (.95, -.08, .30))),      # the thumb lies beside the index finger; standing off it, the hand looks like a claw
     "open": lambda s: bent(s, [(2, 5, 3), (3, 6, 3), (4, 7, 4), (5, 8, 4)], ((.50, .80, .33), (.62, .74, .25), (.70, .68, .20))),
     "flat": lambda s: bent(s, [(4, 4, 2)] * 4, ((.72, .62, .30), (.88, .42, .22), (.94, .28, .18))),
     "grip": grip,

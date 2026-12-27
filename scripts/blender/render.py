@@ -3,7 +3,9 @@
     blender -b --factory-startup baked.blend --python render.py -- out_folder [--views front,side,three_quarter] [--gif] [--mp4] [--sheet] [--every 2] [--size 360] [--start 0] [--end 40] [--eyes Head] [--trail] [--still]
 Views: front, back, side (the character's left), right, three_quarter, back_quarter, top, hand_l, hand_r, feet, eyes (first person). --rig rig.json is needed for hands, feet and eyes.
 --trail: a dot a frame for hands, head and the weapon's end (green); the camera then stands still.
---still keeps the camera where it is; otherwise it goes along with the hips (level), smoothly. Without --gif, --mp4 or --sheet all sheets are made."""
+--textures: the character in his own textures instead of grey.
+--still keeps the camera where it is; otherwise it goes along with the hips (level), smoothly. Without --gif, --mp4 or --sheet all sheets are made.
+A GIF shows 25 pictures a second, or --rate 50 to judge fast or finished motion, taken at exactly those times: pictures left out of 30 or 60 look like a hitch in the motion."""
 import argparse
 import os
 import sys
@@ -11,6 +13,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *                                                               # noqa: E402,F403
+from read_rig import guess                                                         # noqa: E402
 
 SIDE = dict(front=(0, 8), three_quarter=(40, 15), side=(90, 6), back_quarter=(140, 15), back=(180, 8), right=(-90, 6), top=(0, 89.9), feet=(60, 10), hand_l=(50, 20), hand_r=(-50, 20))
 
@@ -18,8 +21,9 @@ SIDE = dict(front=(0, 8), three_quarter=(40, 15), side=(90, 6), back_quarter=(14
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out"), ap.add_argument("--views", default="front,side,three_quarter"), ap.add_argument("--rig"), ap.add_argument("--size", type=int, default=360), ap.add_argument("--every", type=int, default=0)
-    ap.add_argument("--start", type=int), ap.add_argument("--end", type=int), ap.add_argument("--fov", type=float, default=90), ap.add_argument("--name", default="clip"), ap.add_argument("--columns", type=int)
-    for f in ("gif", "mp4", "sheet", "still", "trail"):
+    ap.add_argument("--start", type=int), ap.add_argument("--end", type=int), ap.add_argument("--fov", type=float, default=90), ap.add_argument("--name", default="clip"), ap.add_argument("--columns", type=int), ap.add_argument("--rate", type=int, default=25, choices=(25, 50))
+    ap.add_argument("--eye", help="ahead,up in metres from the head bone: a game's own camera, that stays level whatever the head does; the picture gets 16:9 and --fov is its height")
+    for f in ("gif", "mp4", "sheet", "still", "trail", "textures"):
         ap.add_argument(f"--{f}", action="store_true")
     args = ap.parse_args(argv())
     args.still |= args.trail                                                       # dots stay in the world: so must the camera
@@ -31,6 +35,12 @@ def main():
     if not rigs:
         sys.exit("no armature: give the .blend that bake.py wrote")
     m = json.load(open(args.rig))["map"] if args.rig else None
+
+    def body(r):
+        """The bones of the body itself: many rigs carry a root and helper bones that stay at the origin while he walks off, and they would drag the camera with them."""
+        hips = r.pose.bones.get((m or {}).get("pelvis") or guess([b.name for b in r.data.bones])["pelvis"] or "")
+        return [hips, *hips.children_recursive] if hips else [b for b in r.pose.bones if b.name.lower() != "root"]
+    inside = {r.name: body(r) for r in rigs}
     if not m and any(v in ("hand_l", "hand_r", "feet", "eyes") for v in views):
         sys.exit("these views need --rig rig.json")
     # where everything is, so the picture holds all of it on every frame
@@ -48,9 +58,9 @@ def main():
             far_end[o.name], track["tip of " + o.name] = Vector(e), []
     for f in frames:
         s.frame_set(f)
-        pts = np.array([(r.matrix_world @ p)[:] for r in rigs for b in r.pose.bones for p in (b.head, b.tail) if b.name.lower() != "root"] + [(o.matrix_world @ Vector(c))[:] for o in s.objects if o.type == "MESH" and o.parent is None and o.name not in ("Ground", "Grid") for c in o.bound_box])
+        pts = np.array([(r.matrix_world @ p)[:] for r in rigs for b in inside[r.name] for p in (b.head, b.tail)] + [(o.matrix_world @ Vector(c))[:] for o in s.objects if o.type == "MESH" and o.parent is None and o.name not in ("Ground", "Grid") for c in o.bound_box])
         low.append(pts.min(0)), high.append(pts.max(0)), cloud.append(pts)
-        mid.append(np.mean([(r.matrix_world @ r.pose.bones[0].head)[:] if len(r.pose.bones) < 2 else np.mean([(r.matrix_world @ b.head)[:] for b in r.pose.bones], 0) for r in rigs], 0))
+        mid.append(np.mean([np.mean([(r.matrix_world @ b.head)[:] for b in inside[r.name]], 0) for r in rigs], 0))
         for n, b in bones.items():
             track[n].append(np.array((rigs[0].matrix_world @ rigs[0].pose.bones[b].matrix)))
         for n, e in far_end.items():
@@ -58,12 +68,18 @@ def main():
             M[:3, 3] = s.objects[n].matrix_world @ e
             track["tip of " + n].append(M)
     low, high, mid = np.array(low), np.array(high), np.array(mid)
-    w = np.hanning(33)[1:-1]
-    calm = lambda x: np.column_stack([np.convolve(np.pad(x[:, j], 15, "edge"), w / w.sum(), "valid") for j in range(x.shape[1])])
+    w = np.hanning(2 * min(15, len(mid) - 1) + 3)[1:-1]                             # it goes on at its speed past both ends: a loop must not see it brake
+    calm = lambda x: np.column_stack([np.convolve(np.pad(x[:, j], min(15, len(x) - 1), "reflect", reflect_type="odd"), w / w.sum(), "valid") for j in range(x.shape[1])])
     along = calm(mid) if not args.still else np.tile((low.min(0) + high.max(0)) / 2, (len(frames), 1))
     tall = high[:, 2].max() + .05
     floor(low.min(0)[:2], high.max(0)[:2])
     cam = look((args.size, args.size))
+    if args.textures:
+        s.display.shading.color_type = "TEXTURE"
+        for o in (o for o in s.objects if o.type == "MESH" and not any(x.material and x.material.node_tree and any(n.type == "TEX_IMAGE" for n in x.material.node_tree.nodes) for x in o.material_slots)):
+            o.data.materials.clear()                                               # what has no picture keeps its plain colour
+            o.data.materials.append(D.materials.new(o.name))
+            o.data.materials[0].diffuse_color = o.color
     r = s.render
     for f in ("date", "time", "render_time", "camera", "lens", "scene", "marker", "filename", "sequencer_strip", "memory", "hostname", "frame_range"):
         setattr(r, "use_stamp_" + f, False)
@@ -89,50 +105,71 @@ def main():
 
     frame_of = {v: fit(v) for v in views if v in SIDE and not v.startswith("hand") and v != "feet"}
     a_pixel = max((h for _, _, h, _ in frame_of.values()), default=2) / args.size                    # metres; the same in every whole-body view
+    masks = []
+    if args.eye:                                                                   # a camera inside the head: the head is not drawn in that view
+        bone = rigs[0].pose.bones[m["head"]]
+        gone = {b.name for b in [bone, *bone.children_recursive]}
+        for o in (o for o in s.objects if o.type == "MESH" and any(k.type == "ARMATURE" and k.object == rigs[0] for k in o.modifiers)):
+            names = {g.index: g.name for g in o.vertex_groups}
+            hit = [v.index for v in o.data.vertices if v.groups and names[max(v.groups, key=lambda g: g.weight).group] in gone]
+            if hit:
+                o.vertex_groups.new(name="_head").add(hit, 1, "REPLACE")
+                masks.append(o.modifiers.new("_head", "MASK"))
+                masks[-1].vertex_group, masks[-1].invert_vertex_group = "_head", True
     tmp, cells = tempfile.mkdtemp(), {v: [] for v in views}
     step = args.every or max(1, round(len(frames) / 24))
     moving = args.gif or args.mp4
     shown = frames if moving else frames[::step]
-    if s.render.fps > 30 and moving and args.gif and not args.mp4 and s.render.fps % 30 == 0:
-        shown = frames[::s.render.fps // 30]
+    fps = s.render.fps
+    if args.gif:
+        shown, fps = [first + k * fps / args.rate for k in range(int((last - first) * args.rate / fps + 1e-6) + 1)], args.rate
+    def when(rows, i):
+        """A row between two frames."""
+        a, b = int(i), min(int(i) + 1, len(rows) - 1)
+        return rows[a] * (1 - i + a) + rows[b] * (i - a)
     for f in shown:
-        s.frame_set(f)
+        s.frame_set(int(f), subframe=f - int(f))
         i = f - first
         for v in views:
-            cam.data.type, r.resolution_x = "ORTHO", args.size
+            cam.data.type, r.resolution_x = "ORTHO", round(args.size * 16 / 9 / 2) * 2 if v == "eyes" and args.eye else args.size
+            for k in masks:
+                k.show_render = k.show_viewport = v == "eyes"
             if v == "eyes":
-                M = track["head"][i]
+                M = when(track["head"], i)
                 eye, H0 = M[:3, 3], np.array(rigs[0].data.bones[m["head"]].matrix_local)[:3, :3]
                 Q = M[:3, :3] @ np.linalg.inv(np.array(rigs[0].matrix_world)[:3, :3] @ H0)
                 Q /= np.cbrt(np.linalg.det(Q))
                 size = .13 * (tall / 1.85) if tall < 3 else .13
                 eye = eye + Q @ (ahead * size + np.array([0, 0, size * .55]))
-                cam.data.type, cam.data.sensor_fit, cam.data.angle = "PERSP", "AUTO", math.radians(args.fov)
+                if args.eye:
+                    x, y = (float(q) for q in args.eye.split(","))
+                    eye, Q = M[:3, 3] + ahead * x + np.array([0, 0, y]), np.eye(3)
+                cam.data.type, cam.data.clip_start = "PERSP", .01
+                cam.data.sensor_fit, cam.data.angle = "VERTICAL" if args.eye else "AUTO", math.radians(args.fov)
                 aim(cam, eye, eye + Q @ ahead, Q @ np.array([0, 0, 1.]))
             else:
                 way = fit(v)[0] if v not in frame_of else frame_of[v][0]
                 if v.startswith("hand"):
-                    M = track[v][i]
+                    M = when(track[v], i)
                     at, wide, far = M[:3, 3] + M[:3, 1] / np.linalg.norm(M[:3, 1]) * .07, .42, .35
                 elif v == "feet":
-                    at, wide, far = (track["foot_l"][i][:3, 3] + track["foot_r"][i][:3, 3]) / 2 * [1, 1, 0] + [0, 0, .15], max(1.0, max(np.linalg.norm(a[:3, 3] - b[:3, 3]) for a, b in zip(track["foot_l"], track["foot_r"]))  + .5), 20
+                    at, wide, far = (when(track["foot_l"], i)[:3, 3] + when(track["foot_r"], i)[:3, 3]) / 2 * [1, 1, 0] + [0, 0, .15], max(1.0, max(np.linalg.norm(a[:3, 3] - b[:3, 3]) for a, b in zip(track["foot_l"], track["foot_r"]))  + .5), 20
                     if args.still:
                         both = np.array([M[:2, 3] for f_ in ("foot_l", "foot_r") for M in track[f_]])
                         at, wide = np.append((both.min(0) + both.max(0)) / 2, .15), max(1.0, np.linalg.norm(np.ptp(both, axis=0)) + .5)
                 else:
                     r.resolution_x = min(2 * args.size, round(frame_of[v][1] / a_pixel))
-                    at, wide, far = np.array([along[i][0], along[i][1], 0]) + frame_of[v][3], a_pixel * max(args.size, r.resolution_x), 20
+                    at, wide, far = np.array([*when(along, i)[:2], 0]) + frame_of[v][3], a_pixel * max(args.size, r.resolution_x), 20
                 cam.data.ortho_scale = wide
                 aim(cam, at + way * far, at, (0, 0, 1) if v != "top" else ahead)
             r.stamp_note_text = v.replace("_", " ")
-            p = os.path.join(tmp, f"{v}_{f}.png")
+            p = os.path.join(tmp, f"{v}_{f:.2f}.png")
             shoot(p)
             cells[v].append(pixels(p))
             os.remove(p)
     if moving:
         for j in range(len(shown)):
             write_png(os.path.join(tmp, f"f{j:05d}.png"), tile([cells[v][j] for v in views], args.columns or min(len(views), 4)))
-        fps = s.render.fps // (shown[1] - shown[0]) if len(shown) > 1 else s.render.fps
         for ext in ("gif", "mp4"):
             if getattr(args, ext):
                 movie(os.path.join(tmp, "f%05d.png"), fps, os.path.join(args.out, f"{args.name}.{ext}"))

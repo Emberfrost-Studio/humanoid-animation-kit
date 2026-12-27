@@ -47,6 +47,8 @@ Worked examples: `examples/sword_combo/sword_combo.py` (two cuts), `examples/cut
 Example: `examples/two_handed/heavy_blow.py`. In the library: `both=("r", "l", slide, on)`.
 - Write **the weapon**: where the leading fist is and where the haft points. The second hand is a distance along the haft, never a second free goal.
 - The grip may turn about the haft, and the haft may lie aslant in the palm (a direction such as `(.4, .92, 0)` in the hand's own axes, about 20 deg). This alone removes most broken wrists.
+- Give both arms `edge=` (how the edge looks in each hand's own axes), or each fist turns the haft for itself: 20 degrees apart were measured. `open=30` keeps a blow at full reach from snapping the elbow straight; the collar bones then bring the rest.
+- The hands cross the body with the weapon and are fastest at the hit (4 m/s and more). Hands that stand still there make 20 m/s of a head that should do 30.
 - The free hand may slide along the haft: .34 m from the other in normal swings, nearly together in an overhead with a long axe.
 - Too near is as impossible as too far: fists about 45 cm ahead of the shoulders at hip height.
 - In a game engine put the weapon on one hand and correct the other hand at run time with a two-bone solve after all blending. Two blended poses do not agree about where the haft is: 9 cm of gap were measured halfway through a blend.

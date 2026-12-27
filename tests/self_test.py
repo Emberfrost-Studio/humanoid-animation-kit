@@ -57,6 +57,8 @@ for n, (path, more) in CLIPS.items():
         blender(f"bake and export {n}", "bake.py", "--out", o(f"{n}.blend"), "--fbx", o(f"{n}.fbx"), "--glb", o(f"{n}.glb"), "--actor", f"{box},{rig},{o(n + '.npz')}")
         for kind in ("fbx", "glb"):
             blender(f"import {n}.{kind} again", "check_export.py", o(f"{n}.{kind}"), "--rig", rig)
+if wanted("walk"):
+    run("the walk pushes off", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak import checks; from hak.clip import Clip; w = checks.walk(Clip.load({o('walk.npz')!r})); assert all(v > 50 for n, v in w.items() if 'toes leave' in n) and all(v < 35 for n, v in w.items() if 'other heel' in n) and sum('toes leave' in n for n in w) == 2, w")
 if wanted("combo"):
     blender("grip", "grip_check.py", out, "--rig", rig, "--prop", "sword", "--hand", "r", "--frame", "40", on=o("combo.blend"))
     blender("pictures", "render.py", out, "--rig", rig, "--name", "combo", "--views", "side,front,hand_r,feet,eyes", "--every", "10", "--size", "200", on=o("combo.blend"))
@@ -70,6 +72,9 @@ if wanted("duel") and run("write duel", python, script("examples", "duel", "duel
 if wanted("film"):
     for f in sorted(glob.glob(script("examples", "film", "*.npz"))):
         run("check " + os.path.basename(f)[:-4], python, script("scripts", "tools", "check.py"), f, "--rig", rig)
+if wanted("upper") and run("upper body only, two hands", python, script("tests", "upper_body.py"), rig, o("upper.npz")):
+    blender("bake it", "bake.py", "--out", o("upper.blend"), "--actor", f"{box},{rig},{o('upper.npz')}")
+    blender("a game's own camera", "render.py", out, "--rig", rig, "--name", "upper", "--views", "eyes,front", "--eye", ".02,.07", "--fov", "80", "--every", "12", "--size", "200", on=o("upper.blend"))
 if wanted("skirt") and os.path.exists(o("walk.npz")):
     blender("humanoid in a skirt", "make_test_humanoid.py", o("skirt.blend"), "--skirt")
     blender("read its rig", "read_rig.py", o("skirt.blend"), o("skirt.json"), "--map", map_)
