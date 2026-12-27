@@ -20,6 +20,9 @@ def bent(s, curls, thumb=((.62, .62, .48), (.80, .42, .42), (.90, .25, .35))):
     return out
 
 
+HOLD = (5.0, 4.0, 4.6, 6.2)                                                # a sword's handle, measured with grip_check.py: it lies in the palm, thumb and fingers round it
+
+
 def grip(s, wide=3.2):
     """A fist round a bar `wide` cm thick (kit space) that runs along the thumb's side. wide may be four numbers, index to pinky: a handle that lies aslant is not equally far from every
     finger, so tune each until grip_check.py is content."""

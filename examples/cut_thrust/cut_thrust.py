@@ -11,7 +11,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from hak.arms import norm                                      # noqa: E402
 from hak.body import Rig                                       # noqa: E402
-from hak.curves import clock, ease, key, pulse                 # noqa: E402
+from hak.curves import carry_on, clock, ease, key, pulse                 # noqa: E402
 from hak.flow import Arm, Goal                                 # noqa: E402
 from hak.gait import Plant, Stand                              # noqa: E402
 from hak.hands import grip                                     # noqa: E402
@@ -51,21 +51,25 @@ if body:
 # the two contacts. The cut goes through its mark at `cut` cm/s; the thrust slides one pose along the blade's own line D: creep back 3 cm, then 70 in .15 s, on past the mark
 MARK1, cut = np.array([-6, 125., 141.]), np.array([800, -1800, 320.])
 MARK2, D = np.array([-4, 114., 202.]), norm(np.array([.06, .14, .99]))
-line = MARK2 + np.outer(key(t, .012, (B - .34, -69), (B - .26, -70), (B - .14, -73), (B - .09, -63), (B - .045, -36), (B, 0), (B + .025, 17), (B + .08, 21), (B + .26, 15), (B + .5, 0)), D)
-on_line = ease(t, B - .34, B - .24) * (1 - ease(t, B + .14, B + .34))
+line = MARK2 + np.outer(key(t, .012, (B - .40, -73), (B - .14, -73.5), (B - .09, -63), (B - .045, -36), (B, 0), (B + .025, 17), (B + .08, 21), (B + .26, 15), (B + .5, 0)), D)
+on_line = ease(t, B - .36, B - .22) * (1 - ease(t, B + .14, B + .34))
 
 # the wrist from the middle between the shoulders, in the chest's axes; the blade in the world. One path: up behind the right shoulder, down past the left hip, round low past the belly to the right ribs, out
-wrist = p.from_chest(key(t, .02, (0, -19, -27, 29), (A - .44, -35, -2, 20), (A - .28, -33, 22, 9), (A - .115, -31, 25, 5), (A - .04, -23, 17, 33), (A, -10, -1, 49), (A + .14, 4, -32, 32), (A + .36, 6, -36, 26),
-                         (B - .52, -8, -35, 25), (B - .34, -20, -28, 15), (B - .17, -21, -26, 11), (B, -24, -15, 46), (B + .12, -38, -10, 39), (B + .28, -36, -13, 37), (B + .60, -26, -24, 31), (END, -19, -27, 29)))
+wrist = key(t, .02, (0, -19, -27, 29), (A - .44, -35, -2, 20), (A - .28, -33, 22, 9), (A - .115, -31, 25, 5), (A - .04, -23, 17, 33), (A, -10, -1, 49), (A + .05, -4, -18, 44), (A + .14, 6, -34, 30), (A + .36, 6, -36, 26),
+                         (B - .52, -8, -35, 25), (B - .34, -20, -28, 15), (B - .17, -21, -26, 11), (B, -24, -15, 46), (B + .12, -38, -10, 39), (B + .28, -36, -13, 37), (B + .60, -26, -24, 31), (END, -19, -27, 29))
 GUARD = (.10, .82, .56)
-blade = norm(key(t, .02, (0, *GUARD), (A - .44, -.05, .95, .05), (A - .28, -.12, .60, -.78), (A - .115, -.14, .34, -.92), (A - .045, -.10, .88, .20), (A, .08, .30, .95), (A + .05, .30, -.26, .91), (A + .15, .64, -.46, .61), (A + .36, .54, -.36, .76),
+blade = norm(key(t, .02, (0, *GUARD), (A - .44, -.05, .95, .05), (A - .28, -.12, .60, -.78), (A - .115, -.14, .34, -.92), (A - .045, -.10, .88, .20), (A, .08, .30, .95), (A + .05, .46, -.70, .55), (A + .11, .74, -.66, .10), (A + .36, .54, -.36, .76),
                  (B - .52, .18, -.02, .98), (B - .34, *D), (B + .2, *D), (B + .55, .08, .42, .90), (END, *GUARD)))
+# from the cut into the thrust's coil wrist and blade run on together, in one go that only gets slower: the point rests once, just before it shoots.
+# Written in the room, not from the chest: the chest turns on the way and would push the weapon on again
+wrist, blade = carry_on(t, p.from_chest(wrist), blade, A + .03, B - .17, [(14, 84, 76, .80, -.59, .10), (20, 88, 66, .98, -.08, -.18), (14, 86, 64, .88, .18, .44), (-5, 85, 66, .32, .08, .94)])
 elbow = p.from_chest((24, -25, 2))                              # guard: the free elbow hangs, or the solver leaves it up in the air
 free = p.from_chest(key(t, .05, (0, 15, -27, 27), (A - .18, 18, -12, 37), (A + .04, 27, -30, 6), (A + .30, 27, -31, 9), (A + .52, 26, -26, 22), (B - .22, 17, -14, 35), (B + .05, 34, -22, -4), (B + .32, 32, -25, 0), (END, 15, -27, 27)))
+running = ease(t, A, A + .05) * (1 - ease(t, A + .5, A + .8))      # held closer to the asked way while the weapon runs out
 strike = ease(t, A - .07, A - .02) * (1 - ease(t, A + .04, A + .12))
 GRIP = (.36, .93, 0)
-arms = {"r": Arm(spots=[Goal((0, 0, 0), wrist, .5), Goal(EDGE, MARK1 + np.outer(t - A, cut), pulse(t, A, 100)), Goal(TIP, line, 4 * on_line + pulse(t, B, 100))],
-                 ways=[Goal("bar", blade, .5 + 1.5 * on_line), Goal((1, 0, 0), norm(cut), 2 * strike)], bar=GRIP, rod=((-POMMEL, TIP, 2.5),), calm=.3, strict=20, fastest=30),
+arms = {"r": Arm(spots=[Goal((0, 0, 0), wrist, .5 + running), Goal(EDGE, MARK1 + np.outer(t - A, cut), pulse(t, A, 100)), Goal(TIP, line, 4 * on_line + pulse(t, B, 100))],
+                 ways=[Goal("bar", blade, .5 + 1.5 * on_line + 1.5 * running), Goal((1, 0, 0), norm(cut), 2 * strike)], bar=GRIP, rod=((-POMMEL, TIP, 2.5),), calm=.3, strict=20, fastest=30),
         "l": Arm(spots=[Goal((0, 0, 0), free, .5)], elbow=[Goal(None, elbow, .6 * (1 - ease(t, A - .7, A - .3) + ease(t, B + .5, B + 1.1)))], calm=1.)}
 how = dict(stages=((5, 30), (10, 15), (22, 20)))
 p.arms(arms, **how)

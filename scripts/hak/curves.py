@@ -108,6 +108,40 @@ def run_out(t, start, stop, length, speed, quick=.075, slow=.42):
     return np.interp(np.asarray(t, float) - start, f, gone * length / gone[-1])
 
 
+def carry_on(t, at, way, start, stop, via, reach=60., hold=.05):
+    """From a hit into the next wind-up in one go. at: where the fist is, way: where the weapon points, rows a sample, both in the room (seen from the chest, the chest's own turn would push the weapon on again).
+    Between `start`, at or just after the hit, and `stop`, the hang before the next blow, they are replaced by one way through the poses `via`, a list of (x, y, z, and the weapon's direction, three more). The weapon's
+    point `reach` cm before the fist begins with the speed it has, keeps most of it for `hold` seconds and from then on only gets slower: one rest between two hits, never a second push. Returns (at, way)."""
+    i, j = (int(round((s - t[0]) * RATE)) for s in (start, stop))
+    rows = np.column_stack([at, way])
+    size = np.array([1, 1, 1, reach, reach, reach])
+    speed = (rows[i] - rows[i - 1]) * RATE
+    points = np.array([rows[i], rows[i] + speed * hold / 2, *via, rows[j]])
+    points[:, 3:] /= np.linalg.norm(points[:, 3:], axis=1, keepdims=True)
+    x = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(points * size, axis=0), axis=1))])
+    line = np.column_stack([pchip(x, c, np.linspace(0, x[-1], 2001)) for c in points.T])
+    n = 240                                                                # round the corners at the poses off, and keep both ends where they are
+    k = np.exp(-.5 * (np.arange(-n, n + 1) / (n / 2.5)) ** 2)
+    line = np.column_stack([np.convolve(np.pad(c, n, mode="reflect", reflect_type="odd"), k / k.sum(), "valid") for c in line.T])
+    line[:, 3:] /= np.linalg.norm(line[:, 3:], axis=1, keepdims=True)
+    size_of = lambda d: .85 * np.linalg.norm(d[:, :3] + d[:, 3:] * reach, axis=1) + .15 * np.linalg.norm(d[:, :3], axis=1)
+    along, fast = np.concatenate([[0], np.cumsum(size_of(np.diff(line, axis=0)))]), size_of(speed[None])[0]
+    f, lasts = t[i:j + 1] - t[i], t[j] - t[i]
+
+    def gone(slow, quick=.04):                                             # slow: the share of the blow's speed left for the way back into the wind-up, which creeps to its rest
+        v = ((1 - smooth(f / (hold + 2 * quick))) * (1 - slow) + slow) * (1 - smooth((f / lasts - .4) / .6))
+        return np.concatenate([[0], np.cumsum((v[1:] + v[:-1]) / 2) / RATE]) * fast
+
+    low, high = 0., .5
+    if not gone(low)[-1] <= along[-1] <= gone(high)[-1]:
+        raise ValueError(f"the way is {along[-1]:.0f} cm; from {fast / 100:.0f} m/s to rest in {lasts:.2f} s it must be {gone(low)[-1]:.0f} to {gone(high)[-1]:.0f}: move `via` or `stop`")
+    for _ in range(40):
+        low, high = ((low + high) / 2, high) if gone((low + high) / 2)[-1] < along[-1] else (low, (low + high) / 2)
+    d = gone(low)
+    rows[i:j + 1] = np.column_stack([np.interp(d * along[-1] / d[-1], along, c) for c in line.T])
+    return rows[:, :3], rows[:, 3:]
+
+
 def pulse(t, second, much, wide=.012):
     """`much` at one second and almost nothing elsewhere: "exactly here at exactly this time"."""
     return much * np.exp(-.5 * ((np.asarray(t) - second) / wide) ** 2)

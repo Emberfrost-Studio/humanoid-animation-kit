@@ -18,7 +18,7 @@ Shape of a blow:
 - **The weapon trails the hand** (80-105 deg to the forearm when cocked) and passes it only in the last frames.
 - **It bites and goes on.** At contact the weapon may lose half its speed for 2-3 samples; that jerk is the impact. Then it runs on at 70% or more. A weapon that stops at the hit is the most common fault of scripted blows: it comes from a goal that stands still at the hit. Let the goal move through (`target + (t - HIT) * velocity`).
 - **Rests.** The hand of a good film fighter is slower than .5 m/s about 45% of the time. One that everybody called frantic, with every contact and joint correct, rested 6%. Few heavy blows with real rests between beat many.
-- A heavy weapon never stops dead at the end either: overshoot for 6 frames, at rest after about 12.
+- A heavy weapon never stops dead at the end either: overshoot for 6 frames, nearly at rest after about 12, and then it **drifts** on, slower and slower, until the next motion takes it. Arms, chest and weapon stop one after the other and start one after the other: see swings-and-combos.md, Combos.
 
 ## Speeds that looked right (kit-sized man, tip of the weapon)
 | | Wind-up m/s | Hang | Peak | Start to hit, s |
@@ -33,7 +33,7 @@ Shape of a blow:
 Games play faster than film. Over 26 m/s in a film shot reads as a cut frame.
 
 ## Retiming
-Design the path first, then the timing. A separate monotone curve from clip time to path time lets you slow the wind-up or burst through the hit without touching a pose. "Slower" and "faster" change that map only. When someone asks for "15% slower between the blows", stretch only from the end of one follow-through to the start of the next strike.
+Design the path first, then the timing. A separate monotone curve from clip time to path time lets you slow the wind-up or burst through the hit without touching a pose. "Slower" and "faster" change that map only. **"The swing" is the strike only**, from the end of the wind-up through the hit: asked for swings 15% slower, people did not mean wind-up or follow-through. Ask when it is not clear. When someone asks for "15% slower between the blows", stretch only from the end of one follow-through to the start of the next strike.
 
 Slow motion in film is the same thing for everybody in the scene, debris included: .08-.18 of normal speed at a contact, .25-.35 for a raised blade.
 

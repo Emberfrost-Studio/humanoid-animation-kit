@@ -2,7 +2,7 @@
 
 **Human motion written from scratch, by an AI agent or by you, for any humanoid rig, with measured checks for weight, joints and foot sliding.**
 
-Created for the game **Emberfrost**, a first-person fantasy arena and dungeon game, by Emberfrost Studio. The methods and tools here come from animating its characters and films.
+Created for the game **Emberfrost**, a first-person fantasy arena and dungeon game, by Emberfrost Studio. The methods and tools here come from animating its characters and films. Emberfrost is mostly focused on melee weapon combat, so for now this kit is geared towards that: swings, combos, grips and weapon draws are its strongest part.
 
 > **Work in progress.** This does not turn animation by an agent into a one-prompt job. The kit gives an agent a method, tools and checks, so it starts further along and catches many of its own mistakes. Good motion still takes rounds: look at the pictures, say what is wrong, change it, look again, with a person judging the result. The checks miss things, some examples are rougher than others, and scripts and file formats may still change.
 
@@ -19,7 +19,8 @@ Most tools for agents pose bones or play somebody else's clips. This one starts 
 - seven finished performances from a film as clips: a walk-up, a charge, acting, one side of a duel ([examples](examples/README.md))
 - one clip on many rigs: other names, sizes, rest poses, T-pose or arms down
 - cloth on bone chains, grips measured against the hand's skin, grey films from a shot list
-- checks: joint limits and speeds, elbows in odd places, pops, sliding feet, floor, loop seam, build-up of a blow, distance between two people, exported file against the original
+- a search for ways nobody can write by hand: a sword off the back and over the shoulder, clear of head and armour
+- checks: joint limits and speeds, elbows in odd places, pops, hops and frozen holds, sliding feet, floor, loop seam, build-up of a blow and its line on the player's screen, distance between two people, exported file against the original, a new clip against an approved one
 
 ## Start
 Needs [Blender](https://www.blender.org) (made and tested with 5.2 LTS on Windows). ffmpeg for GIF and MP4 out of film scenes and for reading reference video. Nothing to install.
@@ -42,7 +43,7 @@ makes a plain test humanoid, writes every example, checks, exports and films it.
 | `examples/`, `rigs/`, `tests/` | clips with source and GIF, finished film performances, bone maps, self test |
 
 ## Limits
-Human proportions and joints; level floor; no faces; no motion capture import. Unity: one walk brought in and compared bone by bone, by hand, not by the self test ([references/unity.md](references/unity.md)). Not tested yet: Unreal, Godot, macOS, Linux. Export: [references/export-and-engines.md](references/export-and-engines.md).
+Human proportions and joints; level floor; no faces; no motion capture import (finished clips on your own skeleton can be read back and checked). Unity: one walk brought in and compared bone by bone, by hand, not by the self test ([references/unity.md](references/unity.md)). Not tested yet: Unreal, Godot, macOS, Linux. Export: [references/export-and-engines.md](references/export-and-engines.md).
 
 ## Licence
 [MIT](LICENSE), code, text and example motion. The scripts in `scripts/blender` use Blender's Python interface, which is GPL; MIT is compatible with it, and what you export is yours.

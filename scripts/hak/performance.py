@@ -34,7 +34,7 @@ class Performance:
         self.hips, self.chest, self.head = wide(hips), wide(chest), wide(head)
         self.height, self.ahead = np.broadcast_to(np.asarray(height, float), n), np.broadcast_to(np.asarray(ahead, float), n)
         self.shrug = shrug if shrug is not None else np.zeros((n, 4))      # left up, left forward, right up, right forward
-        self.props, self.shift = {}, np.zeros((n, 2))
+        self.props, self.shift, self.holds = {}, np.zeros((n, 2)), {}
         self._build()
         for s in "lr":                                                     # until arms() is called they hang
             self._loose(s)
@@ -107,6 +107,8 @@ class Performance:
     def arms(self, arms, **how):
         """Solves the given arms; the ones left out keep hanging still. Returns flow.solve's report."""
         off = solve(self.poses, arms, self.t, **how)
+        self.holds = {s: a.bar for s, a in arms.items()}
+        self.pair = how.get("both")
         self.solved = off["joints"]
         return off
 
@@ -143,9 +145,9 @@ class Performance:
             out.append((p.at[f"hand_{s}"] + H @ h.fist, H @ L @ b, H @ L @ norm(e - b * dot(e, b))))
         return tuple(np.array(x) for x in zip(*out))
 
-    def held(self, name, s, length=95, width=4.5, thick=1.2, back=18, bar=(0, 1, 0), slide=0., kind="sword", until=None):
-        """A weapon in hand s, from `back` cm behind the fist to `length` cm before it; its cutting edge looks where the knuckles look. Kit cm: real cm * rig.scale / 100; a 90 cm sword is about 77 before the fist and 13 behind. until: index after which it is no longer held."""
-        o, u, e = self.fist(s, bar)
+    def held(self, name, s, length=95, width=4.5, thick=1.2, back=18, bar=None, slide=0., kind="sword"):
+        """A weapon in hand s, from `back` cm behind the fist to `length` cm before it; its cutting edge looks where the knuckles look. Kit cm: real cm * rig.scale / 100; a 90 cm sword is about 77 before the fist and 13 behind."""
+        o, u, e = self.fist(s, self.holds.get(s, (0, 1, 0)) if bar is None else bar)      # as the arm was solved, unless told otherwise
         slide = np.broadcast_to(np.asarray(slide, float), len(self.t))
         R = np.stack([np.cross(u, e), u, e], -1)                           # its own axes: side, along, edge
         self.props[name] = dict(at=o - u * slide[:, None], R=R, hand=s, kind=kind, size=[length, back, width, thick])
@@ -161,6 +163,9 @@ class Performance:
         b = len(self.t) - 1 if end is None else int(round((end - self.t[0]) * RATE))
         assert RATE % fps == 0, f"fps must divide {RATE}"
         i = np.arange(a, b + 1, RATE // fps)
+        for s in {p["hand"] for p in self.props.values() if p["hand"] and p["kind"] != "ball"} | set((getattr(self, "pair", None) or ())[:2]):
+            if f"middle_2_{s}" not in self.poses[0].fingers:         # nobody said what the fingers do: they close round what the hand holds
+                self.fingers(s, (0, hands.grip(s, hands.HOLD), 0))
         short = self.short[i]
         if short.max() > 1.5:
             print(f"  note: the legs are {short.max():.1f} cm too short for the hip height you asked for at {self.t[i[short.argmax()]]:.2f} s: lower `height` or shorten the step")
@@ -180,7 +185,7 @@ class UpperBody(Performance):
 
     def __init__(self, rig, t, base, chest, shrug=None, eye=None):
         n = len(t)
-        self.rig, self.t, self.base, self.props = rig, t, base, {}
+        self.rig, self.t, self.base, self.props, self.holds = rig, t, base, {}, {}
         self.chest, self.shrug = np.broadcast_to(np.asarray(chest, float), (n, 3)), shrug if shrug is not None else np.zeros((n, 4))
         self.hips, self.short = np.zeros((n, 3)), np.zeros(n)
         self.feet = SimpleNamespace(foot={f: dict(down=np.ones(n, bool)) for f in "lr"})

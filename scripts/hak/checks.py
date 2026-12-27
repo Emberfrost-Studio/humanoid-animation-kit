@@ -59,21 +59,35 @@ def spans(mask, fps, gap=3):
     return [f"{r[0] / fps:.2f}-{r[-1] / fps:.2f}" for r in np.split(on, np.flatnonzero(np.diff(on) > gap) + 1)] if len(on) else []
 
 
-def joint_report(c, hit=None, every=False):
-    """[(hard?, text)]. hit: (from, to) seconds in which something throws him about; his joints may be whipped faster then."""
+def furthest(c):
+    """{way or "joint, speed": the most this clip asks of it, either side}: what an approved clip allows the next one (joint_report's `like`)."""
+    out = {}
+    for ways in joints(c).values():
+        for way, v in ways.items():
+            out[way] = max(out.get(way, -180), float(v.max()))
+    for (joint, _), v in turn_speeds(c).items():
+        out[f"{joint}, speed"] = max(out.get(f"{joint}, speed", 0), float(v.max()))
+    return out
+
+
+def joint_report(c, hit=None, every=False, like=None):
+    """[(hard?, text)]. hit: (from, to) seconds in which something throws him about; his joints may be whipped faster then. like: furthest() of a clip people approved: only what goes further than that is hard.
+    A game's blow may ask more of a wrist than a real one gives, but there is a point where it looks insane, and an approved clip says where."""
+    like = like or {}
     over = 3                                                       # a strike may pass a limit by this much for a moment; more is hard
     calm = np.ones(len(c), bool) if hit is None else (c.t < hit[0]) | (c.t > hit[1])
     rows = []
     for (_, s), ways in joints(c).items():
         for way, v in ways.items():
             easy, most = LIMITS[way]
+            most = max(most, round(like.get(way, -180)))
             v = np.where(calm, v, -180)
             i = int(np.argmax(v))
             if v[i] > easy or every:
                 rows.append((v[i] > most + over, v[i] - most, f"{way:<36}{dict(l='left', r='right').get(s, ''):<6}{v[i]:4.0f} deg at {c.t[i]:5.2f} s  (easy to {easy}, at most {most})  {', '.join(spans(v > (most if v[i] > most else easy), c.fps)[:6])}"))
     for (joint, s), v in turn_speeds(c).items():
         v = np.where(calm[1:] & calm[:-1], v, 0)
-        i, most = int(np.argmax(v)), SPEED[joint]
+        i, most = int(np.argmax(v)), max(SPEED[joint], round(like.get(f"{joint}, speed", 0)))
         if v[i] > most or every:
             rows.append((v[i] > most, (v[i] - most) / 20, f"{joint + ', speed':<36}{dict(l='left', r='right').get(s, ''):<6}{v[i]:4.0f} deg/s at {c.t[i]:5.2f} s  (at most {most})"))
     return [(h, x) for h, _, x in sorted(rows, key=lambda r: (not r[0], -r[1]))]
@@ -210,10 +224,12 @@ def inward_elbows(c, low=-10, high=155, straight=168):
         off, down = flat_(E - S), flat_(np.tile([0, -1., 0], (len(S), 1)))
         turn = np.degrees(np.arctan2(dot(np.cross(down, off), ax), dot(down, off))) * g
         own = c.axes("chest")[..., 0] * g                          # toward the arm's own side
-        behind, high_ = dot(np.cross(ax, down), own * g) < 0, ax[:, 1] > .5
+        across = dot(np.cross(ax, down), own * g)
+        behind, high_ = across < 0, ax[:, 1] > .5
         turn = np.where(behind, -turn, turn)                       # a hand behind the shoulder (a sword drawn from the back) swaps the two sides
         turn = np.where(high_, np.where(dot(norm(off), own) < -.35, -90., 90.), turn)      # a raised hand: "down" says nothing any more, only an elbow that points in past the head is wrong
         sure = np.degrees(np.arccos(np.clip(dot(norm(S - E), norm(H - E)), -1, 1))) <= straight
+        sure &= ~((abs(across) < .2) & (dot(ax, own) > .3) & ~high_)      # nor one straight out to the side, a hand drawn back beside the shoulder: out and in change places there
         sure &= abs(ax[:, 1]) < .90                                # an arm that hangs (within 26 degrees) has no side either: its elbow points back, as in a walk
         on = np.flatnonzero(sure & ((turn < low) | (turn > high)))
         runs = np.split(on, np.flatnonzero(np.diff(on) > 2) + 1) if len(on) else []
@@ -312,6 +328,11 @@ def blows(c):
                "weapon peaks, s after the hit": peak(main), "hand peaks": peak(speed(x[hand])), "chest peaks": peak(chest), "speed 0.05 s after it, m/s": main[min(len(c) - 1, i + round(.05 * c.fps))], "chest turns at, deg/s": chest[a:b].max()}
         if weapon:
             along = c.props[weapon[:-4]]["R"][:, :, 1]
+            row["at the hit still, % of its peak"] = 100 * row["speed at the hit, m/s"] / row["peak, m/s"]
+            go = np.gradient(x[weapon], axis=0)[i]
+            if abs(dot(go, along[i])) < .8 * np.linalg.norm(go):                    # a thrust may stop, a cut goes through
+                row["runs on in the 0.1 s after it, cm"] = float(np.linalg.norm(np.diff(x[weapon][i:i + round(.1 * c.fps) + 1], axis=0), axis=1).sum())
+                row["of what its peak would do, %"] = 100 * row["runs on in the 0.1 s after it, cm"] / (row["peak, m/s"] * 10)
             e = min(len(c) - 1, i + round(.2 * c.fps))
             row["weapon turns past it in 0.2 s, deg"] = float(np.degrees(np.arccos(np.clip(dot(along[i:e], along[i + 1:e + 1]), -1, 1))).sum())
         s_ = "lr"[hand.startswith("right")]
@@ -321,8 +342,63 @@ def blows(c):
     return out
 
 
-def restarts(c, least=.7, slow=6.):
-    """Between two hits the weapon's head may come to rest once. [(first hit, second hit, [(second, m/s) of every slowest point])] where it slows down and is pushed on again, by at least `least` m/s, more than once. Above `slow` m/s it is no rest."""
+def frozen(c, still=1., seconds=.12):
+    """[(from, to)]: hands, chest and weapon all stand still (under `still` cm a second) in the middle of a clip. A held pose that is one pose repeated looks like a stopped film: a body settles, sinks on ever slower, breathes,
+    and its parts neither stop nor start together. Before the first motion and after the last one nothing is said."""
+    x = [v for n, v in tips(c).items() if "hand" in n or n.endswith(" tip")] + [(c.place("upperarm_l") + c.place("upperarm_r")) / 2]
+    v = np.max([np.linalg.norm(np.diff(p, axis=0), axis=1) for p in x], axis=0) * c.fps
+    on, moves = np.flatnonzero(v < still), np.flatnonzero(v > 10 * still)
+    runs = np.split(on, np.flatnonzero(np.diff(on) > 1) + 1) if len(on) and len(moves) else []
+    return [(r[0] / c.fps, (r[-1] + 1) / c.fps) for r in runs if len(r) / c.fps > seconds and moves[0] < r[0] and moves[-1] > r[-1]]
+
+
+def on_screen(c, ahead=.02, up=.07, fov=80., scale=88., before=.12, after=.10):
+    """For every event that begins with "hit": the way of the weapon's head as the player sees it, from an eye `ahead`, `up` metres from the head bone that looks straight on (as render.py --eye).
+    [(name, degrees of the stroke against level, how far it leaves a straight line, % of half the picture's height, how often it wiggles)]. A curve in the room can be straight on the screen, and only the screen counts for a player."""
+    x = tips(c); weapon = next((n for n in x if n.endswith(" tip")), None)
+    if not weapon:
+        return []
+    seen, out = x[weapon] - c.place("head") - np.array([0, up, ahead]) * scale, []
+    for n, s in c.events.items():
+        a, b = max(0, round((s - before) * c.fps)), min(len(c), round((s + after) * c.fps) + 1)
+        p = seen[a:b] if n.startswith("hit") else seen[:0]
+        p = p[p[:, 2] > 15]
+        p = p[:, :2] / p[:, 2:] / np.tan(np.radians(fov / 2))
+        p = p[(abs(p[:, 0]) < 1.78) & (abs(p[:, 1]) < 1)]
+        if len(p) < 4 or np.linalg.norm(np.ptp(p, axis=0)) < .7:                    # a thrust is a point on the screen, not a stroke
+            continue
+        way = np.linalg.svd(p - p.mean(0))[2][0]
+        off = (p - p.mean(0)) @ np.array([-way[1], way[0]])
+        turns = np.diff(off)[abs(np.diff(off)) > .003]
+        out.append((n, float(np.degrees(np.arctan2(abs(way[1]), abs(way[0])))), float(100 * (off.max() - off.min())), int((np.diff(np.sign(turns)) != 0).sum())))
+    return out
+
+
+def hops(c, least=1.2, slow=3., within=.8):
+    """[(event, second, from m/s, to m/s)]: after a hit the weapon's head may only lose speed until it is slow (`slow` m/s) or the next hit's wind-up has begun. Pushed on again by more than `least` it hops, and people see a pop
+    where no single frame jumps. The usual cause: a condition let go by a weight INSIDE a repeated solve, which lets go all at once at the end. Solve first, then blend the whole correction out once."""
+    x = tips(c); weapon = next((n for n in x if n.endswith(" tip")), None)
+    if not weapon:
+        return []
+    v = np.linalg.norm(np.diff(x[weapon], axis=0), axis=1) * c.fps / 100
+    hits, out = sorted((s, n) for n, s in c.events.items() if n.startswith("hit")), []
+    for k, (s, n) in enumerate(hits):
+        a, b = round((s + .05) * c.fps), round(min([s + within] + [q - .25 for q, _ in hits[k + 1:k + 2]]) * c.fps)
+        low = np.inf
+        for i in range(a, min(b, len(v))):
+            if v[i] < slow:
+                break
+            low = min(low, v[i])
+            if v[i] > low + least:
+                j = i + int(np.argmax(v[i:min(b, len(v), i + round(.1 * c.fps) + 1)]))
+                out.append((n, i / c.fps, float(low), float(v[j])))
+                break
+    return out
+
+
+def restarts(c, least=.7, slow=3., apart=.6):
+    """Between two hits the weapon's head may rest where the blow has run out and once more in the hang before the next, no more, and the two not close together. [(first hit, second hit, [(second, m/s) of every slowest point])]
+    where it slows down and is pushed on again, by at least `least` m/s, more often than that or within `apart` seconds: that reads as choppy. Above `slow` m/s it is no rest."""
     x = tips(c); weapon = next((n for n in x if n.endswith(" tip")), None)
     hits = sorted(s for n, s in c.events.items() if n.startswith("hit"))
     if not weapon:
@@ -341,7 +417,7 @@ def restarts(c, least=.7, slow=6.):
                 high = max(high, v[i])
                 if v[i] < high - least:
                     falling, low = True, i
-        if len(rests) > 1:
+        if len(rests) > 2 or any(q - p < apart for (p, _), (q, _) in zip(rests, rests[1:])):
             out.append((a, b, rests))
     return out
 

@@ -23,8 +23,8 @@ def argv():
     return sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
 
-def bring(path, armature=None, name=None):
-    """Adds a character from a .blend, .fbx or .glb to the open file; returns its armature object in the rest pose."""
+def bring(path, armature=None, name=None, moving=False):
+    """Adds a character from a .blend, .fbx or .glb to the open file; returns its armature object in the rest pose (moving: with its animation and constraints as they are)."""
     before, ext = set(D.objects), os.path.splitext(path)[1].lower()
     if ext == ".blend":
         with D.libraries.load(os.path.abspath(path)) as (src, dst):
@@ -41,6 +41,8 @@ def bring(path, armature=None, name=None):
     if not rigs:
         sys.exit(f"no armature in {path}")
     rig = max(rigs, key=lambda o: len(o.data.bones))
+    if moving:
+        return rig
     if rig.animation_data:
         rig.animation_data_clear()
     for b in rig.pose.bones:

@@ -42,6 +42,8 @@ blender -b --factory-startup out/clip.blend --python scripts/blender/render.py -
 | blow, combo, block, hit frames | `references/swings-and-combos.md`, `references/timing-and-weight.md` | `examples/sword_combo`, `examples/cut_thrust` |
 | both hands on a weapon | the same, and `references/hands-and-grips.md` | `examples/two_handed` |
 | holding, drinking, throwing, casting, bow | `references/hands-and-grips.md` | `examples/first_clip` |
+| drawing a weapon, any way of a hand you cannot write | `references/hands-and-grips.md`, "search it" | `examples/draw` |
+| check or go on from a finished .fbx, .glb | `references/checking.md`, 1 | `read_clip.py` |
 | grab, throw, fall, fight of two | `references/two-people.md` | `examples/throw`, `examples/duel` |
 | acting, last pose, menu figure | `references/acting-and-hero-poses.md` | `examples/film/act_*.npz` |
 | cape, robe, skirt, hair; skin that breaks | `references/cloth.md` | `rigs/box_human_skirt.cloth.json` |
@@ -55,7 +57,7 @@ blender -b --factory-startup out/clip.blend --python scripts/blender/render.py -
 ## A clip may be shown when
 - [ ] `check.py` passes: no joint beyond a real body, no unexplained pop, feet creep under .3 cm, loops close.
 - [ ] Every contact is at its place at its moment (the example scripts print the distance) and does not stop dead there.
-- [ ] For a blow: peak 5-7 times the wind-up; hand, chest and weapon peak together at the hit.
+- [ ] For a blow: peak 5-7 times the wind-up; hand, chest and weapon peak together at the hit; after it the weapon only gets slower, and no hold is frozen.
 - [ ] You looked at four sides or more, every frame of contacts and landings, and hands and feet close up.
 - [ ] Held things are really held (`grip_check.py`): fingers closed round them, and no raised fist with nothing in it.
 - [ ] Every arm was followed by itself through the whole clip, the idle one first: elbow below and beside the shoulder, not in front of the breastbone or out like a wing.
@@ -74,3 +76,4 @@ blender -b --factory-startup out/clip.blend --python scripts/blender/render.py -
 8. Numbers find impossible things, eyes find ugly ones. Use both, numbers first.
 9. For two people write the active one and derive the other from him.
 10. **Change only what was named**, and compare with the version that was liked.
+11. **Every correction from a person becomes three things**: a check that fails the old clip, a rule on the page for that move, and a better default, so that the next first try has it right.

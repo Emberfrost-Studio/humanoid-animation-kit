@@ -10,6 +10,7 @@ Each is one file that writes a `.npz` clip; the GIF beside it is that clip on th
 | `sword_combo/sword_combo.py` | two cuts that chain, moving goals, sword in one hand, free arm | 2.8 |
 | `cut_thrust/cut_thrust.py` | a steep cut, then a lunging thrust, one-handed heavy sword; by an agent who knew only this kit | 3.6 |
 | `two_handed/heavy_blow.py` | both hands on one haft, body behind the blow, a long rest, he rises over his front foot and stands | 4.6 |
+| `draw/draw.py` | a sword drawn from the back, over the shoulder: the hand's way is searched, not written; the sword hangs on him until he takes it | 2.3 |
 | `throw/throw.py` | a grab, lift and throw: one written, one simulated from his hands (needs both rigs) | 4.2 |
 | `duel/duel.py` | **a fight of two**: a finished performance (`axe_fighter.npz`) gets an opponent, contacts read from his clip; lock, kick, last blow, simulated fall | 5.2 |
 | `scene/shots.json` | a grey film with cuts from the clips above, for `stage.py` | 8 |

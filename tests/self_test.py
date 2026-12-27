@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--blender", default=os.environ.get("BLENDER") or shutil.which("blender")), ap.add_argument("--out", default="test_out"), ap.add_argument("--only")
@@ -24,11 +25,10 @@ out = os.path.abspath(args.out)
 os.makedirs(out, exist_ok=True)
 o = lambda *p: os.path.join(out, *p)
 script = lambda *p: os.path.join(kit, *p)
-failed, done = [], 0
+failed, done = [], []
 
 
 def run(name, *cmd, must_fail=False):
-    global done
     began = time.time()
     r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=out)
     text, bad = r.stdout + r.stderr, (r.returncode == 0 or "FAILED" not in r.stdout) if must_fail else r.returncode != 0
@@ -36,8 +36,14 @@ def run(name, *cmd, must_fail=False):
     if bad:
         failed.append(name)
         print("\n".join("        " + x for x in text.strip().splitlines()[-14:]))
-    done += 1
+    done.append(name)
     return not bad
+
+
+def together(jobs):
+    """Steps that need no Blender and nothing of each other, side by side. True or False for each."""
+    with ThreadPoolExecutor(6) as pool:
+        return list(pool.map(lambda j: run(*j), jobs))
 
 
 def blender(name, file, *rest, on=None, **more):
@@ -50,13 +56,15 @@ map_ = script("rigs", "box_human.map.json")
 blender("test humanoid", "make_test_humanoid.py", box)
 blender("read its rig", "read_rig.py", box, rig, "--map", map_)
 run("a bad elbow is seen", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); from numpy import array as a; from hak.arms import elbow_side as e; assert e(a([-18., -14, 16]), a([-2., -30, 26])) < -60 and e(a([21., -12, 12]), a([-3., -10, 18])) > 45 and abs(e(a([4., -27, 3]), a([1., -48, 16]))) < 20")
-CLIPS = {"punch": ("first_clip/punch.py", []), "walk": ("walk/walk.py", ["--walk"]), "run": ("run/run.py", []), "combo": ("sword_combo/sword_combo.py", []), "thrust": ("cut_thrust/cut_thrust.py", []), "heavy": ("two_handed/heavy_blow.py", [])}
-for n, (path, more) in CLIPS.items():
-    if wanted(n) and run(f"write {n}", python, script("examples", *path.split("/")), rig, o(f"{n}.npz")):
-        run(f"check {n}", python, script("scripts", "tools", "check.py"), o(f"{n}.npz"), "--rig", rig, *more)
-        blender(f"bake and export {n}", "bake.py", "--out", o(f"{n}.blend"), "--fbx", o(f"{n}.fbx"), "--glb", o(f"{n}.glb"), "--actor", f"{box},{rig},{o(n + '.npz')}")
-        for kind in ("fbx", "glb"):
-            blender(f"import {n}.{kind} again", "check_export.py", o(f"{n}.{kind}"), "--rig", rig)
+CLIPS = {"punch": ("first_clip/punch.py", []), "walk": ("walk/walk.py", ["--walk"]), "run": ("run/run.py", []), "combo": ("sword_combo/sword_combo.py", []), "thrust": ("cut_thrust/cut_thrust.py", []), "heavy": ("two_handed/heavy_blow.py", []), "draw": ("draw/draw.py", [])}
+names = [n for n in CLIPS if wanted(n)]
+wrote = together([(f"write {n}", python, script("examples", *CLIPS[n][0].split("/")), rig, o(f"{n}.npz")) for n in names])
+names = [n for n, good in zip(names, wrote) if good]
+together([(f"check {n}", python, script("scripts", "tools", "check.py"), o(f"{n}.npz"), "--rig", rig, *CLIPS[n][1]) for n in names])
+for n in names:
+    blender(f"bake and export {n}", "bake.py", "--out", o(f"{n}.blend"), "--fbx", o(f"{n}.fbx"), "--glb", o(f"{n}.glb"), "--actor", f"{box},{rig},{o(n + '.npz')}")
+    for kind in ("fbx", "glb"):
+        blender(f"import {n}.{kind} again", "check_export.py", o(f"{n}.{kind}"), "--rig", rig)
 if wanted("walk"):
     run("knees that pop are seen", python, script("scripts", "tools", "check.py"), script("tests", "popping_walk.npz"), "--rig", rig, "--walk", must_fail=True)
     for mood in ("brisk", "heavy"):
@@ -78,10 +86,12 @@ if wanted("heavy"):
     run("a hand behind the shoulder keeps its elbow's side", python, "-B", "-c", raised + "assert not bad((-41, 19, 5), (-29, 12, -14)) and not bad((-41, 18, 15), (-37, 39, 3)) and bad((-2, 8, 18), (-29, 12, -14))")
     spoil = f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak.checks import empty_grips as e; from hak.clip import Clip; from hak.body import Rig; rig = Rig({rig!r}); c = Clip.load({o('heavy.npz')!r}); p = c.props['sword']; assert not e(c, rig); good = p['at'].copy(); "
     run("a handle outside the fist is seen", python, "-B", "-c", spoil + "p['at'] = good - c.own('r')[:, :, 2] * 2.4; assert any(x[0] == 'r' and 'through' in x[2] for x in e(c, rig)); p['at'] = good + c.own('r')[:, :, 2] * 2.4; assert any(x[0] == 'r' and 'away' in x[2] for x in e(c, rig))")
-if wanted("combo") and wanted("thrust"):
-    run("a weapon that stops and starts is seen", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak.checks import restarts as r; from hak.clip import Clip; assert r(Clip.load({o('thrust.npz')!r})) and not r(Clip.load({o('combo.npz')!r}))")
+if wanted("combo") and wanted("heavy"):
+    run("every fault of a blow is seen", python, script("tests", "blows.py"), rig, o("combo.npz"), o("heavy.npz"))
     run("a run-out only gets slower", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); import numpy as np; from hak.curves import clock, run_out, RATE; d = run_out(clock(1, 2.3), 1.05, 2.15, 4.2, 26.); v = np.diff(d) * RATE; assert abs(d[-1] - 4.2) < 1e-6 and v.max() < 26.1 and (np.diff(v[7:]) < 1e-6).all()")
 if wanted("combo"):
+    blender("read a finished animation back", "read_clip.py", o("combo.fbx"), rig, o("back.npz"))
+    run("it is the same clip", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); import numpy as np; from hak.clip import Clip; a, b = Clip.load({o('combo.npz')!r}), Clip.load({o('back.npz')!r}); assert len(a) == len(b) and a.fps == b.fps and all(abs(a.place(q) - b.place(q)).max() < .5 for q in a.parts)")
     blender("an arm before the ribs is free", "touch.py", "--rig", rig, "--need", "0", "--every", "4", "--around", on=o("combo.blend"))
     blender("grip", "grip_check.py", out, "--rig", rig, "--prop", "sword", "--hand", "r", "--frame", "40", on=o("combo.blend"))
     blender("pictures", "render.py", out, "--rig", rig, "--name", "combo", "--views", "side,front,hand_r,feet,eyes", "--every", "10", "--size", "200", on=o("combo.blend"))
@@ -93,8 +103,7 @@ if wanted("throw") and run("write throw", python, script("examples", "throw", "t
 if wanted("duel") and run("write duel", python, script("examples", "duel", "duel.py"), rig, script("examples", "duel", "axe_fighter.npz"), o("swordsman.npz")):
     run("check swordsman", python, script("scripts", "tools", "check.py"), o("swordsman.npz"), "--rig", rig, "--hit", "3.8-5.2", "--partner", script("examples", "duel", "axe_fighter.npz"))
 if wanted("film"):
-    for f in sorted(glob.glob(script("examples", "film", "*.npz"))):
-        run("check " + os.path.basename(f)[:-4], python, script("scripts", "tools", "check.py"), f, "--rig", rig)
+    together([("check " + os.path.basename(f)[:-4], python, script("scripts", "tools", "check.py"), f, "--rig", rig) for f in sorted(glob.glob(script("examples", "film", "*.npz")))])
 if wanted("upper") and run("upper body only, two hands", python, script("tests", "upper_body.py"), rig, o("upper.npz")):
     blender("bake it", "bake.py", "--out", o("upper.blend"), "--actor", f"{box},{rig},{o('upper.npz')}")
     blender("a game's own camera", "render.py", out, "--rig", rig, "--name", "upper", "--views", "eyes,front", "--eye", ".02,.07", "--fov", "80", "--every", "12", "--size", "200", on=o("upper.blend"))
@@ -111,5 +120,5 @@ if wanted("scene") and all(os.path.exists(o(f"{n}.npz")) for n in ("walk", "thro
     shots = open(script("examples", "scene", "shots.json")).read().replace('"out/', '"')
     open(o("shots.json"), "w").write(shots)
     blender("grey scene", "stage.py", o("shots.json"), "--out", o("scene"), "--every", "30", "--size", "320x180")
-print(f"\n{done - len(failed)} of {done} passed" + (f"; failed: {', '.join(failed)}" if failed else ""))
+print(f"\n{len(done) - len(failed)} of {len(done)} passed" + (f"; failed: {', '.join(failed)}" if failed else ""))
 sys.exit(1 if failed else 0)

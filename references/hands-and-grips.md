@@ -9,10 +9,12 @@
 - Share the palm's turn along the arm. The forearm takes the roll, the wrist only bends. With twist bones: one bone takes about 75% of the hand's roll (the baker does it).
 
 ## A fist round a handle
+A hand that holds a weapon closes round it by itself (`hands.HOLD`, measured on a slanted grip) unless you set its fingers. That passes the checks; the steps below make it fit your weapon.
+
 1. Say how the handle lies in the palm: `bar=(.36, .93, 0)` is 21 deg aslant toward the fingers, as people hold a sword; `(0, 1, 0)` is square.
 2. Start from `grip(side, wide)`. `wide` may be four numbers, index to little finger, because a slanted handle is not equally far from each.
 3. Bake, then `grip_check.py`. Fingers between -.4 and +.3 cm of the surface are a real grip; below -.6 the handle is inside. Correct the widths. Two rounds are normally enough.
-4. Look at the four close pictures. The thumb lies **across**, over the first two fingers or along the handle. A straight thumb, or one turned out only at its root, is the first thing people see.
+4. Look at the four close pictures. Check the thumb against everything it could touch: round a bottle it went through the cap while the body of the bottle was clear. The thumb lies **across**, over the first two fingers or along the handle. A straight thumb, or one turned out only at its root, is the first thing people see.
 5. Do not move the weapon to fix a grip once its motion is approved. Change only fingers, thumb and the arm that does not carry it.
 
 Curl of a fist (knuckle, middle, tip joint): round a sword grip 55-68, 82-85, 48 deg; round a thin wire 68-78, 92-98, 50. The curl grows from index to little finger. Measure to the skin, not to a bone or a plane: a thumb 2 cm off passed a plane test. Gloves are thicker: check with the thickest pair, and leave 1 cm to glass.
@@ -34,9 +36,15 @@ Curl of a fist (knuckle, middle, tip joint): round a sword grip 55-68, 82-85, 48
 | bow | bow arm 95-98% straight, wrist straight, drawing fist under the jaw, that elbow in line with the arrow. Drive the string from the arrow's nock, never key it. After the loose the bow fist jumps ahead, then rocks back |
 | bandage | a forearm cannot go round in a full circle: swing the palm down, side, up and back while the roll goes round; the other fist gives about 1 cm |
 | drawing a sword | trunk turned 30-36 deg toward the hip, scabbard tip back; hand on hilt to blade clear .4 s |
-| drawing a sword off the back | elbow out to the side at shoulder height, hand 20 cm above and behind the shoulder joint, thumb toward the blade. 16 cm out along the blade, then the forearm rises, thumb back and palm toward the head, over the shoulder (the grip 20 cm above the eyes, 35 cm out) and down into the guard; .8 s without a stop. Steer the elbow by a direction (outward), not by its turn about the arm: that turn changes its sign behind the shoulder. Look at horns, shoulder plates and how far the armour holds the sword off the back |
+| drawing a sword off the back | `examples/draw`, its way searched, not written (below). By numbers: elbow out to the side at shoulder height, hand 20 cm above and behind the shoulder joint, thumb toward the blade. 16 cm out along the blade, then the forearm rises, thumb back and palm toward the head, over the shoulder (the grip 20 cm above the eyes, 35 cm out) and down into the guard; .8 s without a stop. Steer the elbow by a direction (outward), not by its turn about the arm: that turn changes its sign behind the shoulder. Look at horns, shoulder plates and how far the armour holds the sword off the back |
 | casting | pull back 24 cm with the chest, 37 cm forward with a 46 deg flick; fingers claw in, then snap open index first; the hand goes on down and away |
 | a heavy thing onto the shoulder | knees sink .4 s, heave .9 s, second hand lets go .6 s later. Then the haft must **lie** there: its line 7-8 cm above the shoulder joint, seen from the side and from behind, not at the height of the jaw. The elbow hangs at the ribs, the fist stays high in front of the breast; if the wrist still runs out, let the haft lie up to 20 deg aslant in the palm |
+
+## A way nobody can write: search it
+Over the shoulder, out of a sheath, round the head: you know where the hand begins and ends, and every path you write runs a joint out. `hak.search.hand_way()` looks for one in about 10 s: joints inside their limits, elbow on its own side, weapon, guard and forearm clear of head, trunk, legs and whatever you name in `keep` (a horn, a shoulder plate). `follow()` makes the arm of it; the timing stays yours.
+- Leave the third part of an end pose `None` and the arm chooses how the hand sits round the grip. If `way.over` names a joint at progress 0 or 1, no way can help: move that end. The wrist wants 25 cm or more from its own shoulder.
+- Give the empty hand's way to the hilt the same treatment, from a pose with the hands up in front. From a hanging arm the shortest way goes behind the back, and nobody draws like that.
+- One start always ends in the same dead end: three runs agreed to a hundredth on a way with the wrist 28 deg too far, and another start found one with nothing over. So it begins six ways.
 
 ## Solving a hard hand
 The right hand's own axes are mirrored (their determinant is -1): to build that hand from a handle and an edge, take `-cross(bar, edge)` as the third axis, or it comes out half a turn wrong.

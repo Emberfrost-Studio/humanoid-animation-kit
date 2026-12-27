@@ -4,23 +4,26 @@ Worked examples: `examples/sword_combo/sword_combo.py` (two cuts), `examples/cut
 
 ## The path
 - **The weapon's head travels one curve that never goes back along itself.** The wind-up is an unbroken curve that ends as the strike, and **each follow-through is the first half of the next wind-up**. A head that returns along its own line reads as a machine. No time for a loop? A short curved lift does it. Look at the path with `render.py --trail` from the front and the side: no cusps.
-- **Between two hits the head rests once.** Separate keys for the run-out, the lift and the cock each brake it, and people see "a choppy axe head". Write the way from the hit to the back as one list of points (haft angles and fist together), then let the clock follow the speed: `curves.run_out()` starts at the hit's speed and only falls; the last .2 s are a slow creep. Do the same for the first wind-up out of the idle. `check.py` names every rest when there is more than one.
+- **Between two hits the head only gets slower, and rests once**: where the blow has run out, or in the hang before the next. A heavy weapon may do both when half a second or more lies between them. Separate keys for the run-out, the lift and the cock each brake it, and people see "a choppy axe head". `curves.carry_on()` takes the poses on the way and makes one run of them, from the hit's speed down to the hang (`examples/cut_thrust`); `curves.run_out()` is the same for one distance. Do it for the first wind-up out of the idle as well. `check.py` fails a weapon that rests again and again.
+- **No hop in the run-out.** The head slowed to 4 m/s after the hit, shot up to 8 and slowed again: no single frame jumped, and it was seen at once as "a pop on the follow through". `check.py` fails it. The cause was a condition let go by a weight **inside** a repeated solve: six rounds at weight w leave (1-w)^6 of the error, so a release over 15 frames happened in the last 5. Solve the whole correction first, then blend it out once.
+- **The run-out of a heavy weapon is long**: about 100-110 deg beyond the hit and .5 s before the next wind-up begins. Shorter was called rushed.
 - Haft angle, fist and the weapon's own turn share that one clock. The fist goes round later than the weapon (about half way when the weapon is at two thirds), or the far arm is not long enough just after the hit.
 - Think in weapon, not hand: where the hitting point is and which way the weapon points. The arm follows.
 - A downward cut is loaded behind the body. The hang is its highest point.
 - **Diagonal or downward cuts** end at hip height with the blade forward and slightly down. Ending at shoulder height bends the wrist 90 deg.
 - **Level cuts**: open the arm wide first, cock in the plane of the swing (haft about 24 deg up; upright looks like a baseball bat), and stop before the arm wraps round the far shoulder.
 - **Overhead**: hands go up on the weapon's side of the head, the lifting elbow at least 20 cm out from its shoulder.
+- **The way counts as the player sees it.** A level cut is a flat line across the screen, within 2-3% of half the picture's height; a chop falls straight, within 1% of half the width. A path that is flat in the room is not flat from an eye that moves with the chest. Write the head's way on the screen first, arms after, and bring the weapon into that line during the wind-up, never in the last 10 frames. `check.py --eye` measures it.
 - **Thrust**: one pose slid along the blade's own line. On line 15 frames before, creep back 3 cm, then 46 cm in 4-5 frames. The angle between blade and travel stays under 35 deg; at 74 it reads as a slash. The point goes 7-9 m/s, not 20-30, and needs no 5-7 times wind-up: what sells it is the straight line, the shoulder behind it and the rear leg stretching (knee under 35 deg by the hit).
 
 ## Two hands, two elbows
-**Both elbows point out to their own side in every frame, not only at the hit.** This is the fault people name first and most often: "the elbows go inside him". Every joint can be within its limits and the solver content while an elbow folds in before the chest.
+**Both elbows point out to their own side in every frame, not only at the hit.** This is the fault people name first and most often: "the elbows go inside him". The solver now keeps to it by itself (`Arm.out`, on unless you set 0); a goal says how far out. Every joint can be within its limits and the solver content while an elbow folds in before the chest.
 - Measure the elbow's turn about the line from shoulder to wrist: 0 hangs, + is out, 180 is up. Keep 45-110; `check.py` prints it for both arms ("elbows' side") and fails two hands on one handle under -10 or over 155.
 - Key it: `p.elbow_out(side, wrist, degrees)` as the arm's `elbow` goal, all the time. Wrist limits come second to it.
 - After an overhead the arms are nearly straight and the elbows can no longer open: the fists lie one behind the other and the forearms run into each other. Bring the lower fist to its own side of the body's middle and let the haft turn 15-20 deg the other way in the .2 s after the hit: 7 cm between the bones become 12-15.
 - Armour is 5-6 cm thick round a forearm: 11 cm between the bones, and 18 cm from the spine's line to the elbow half of an upper arm that lies across the chest.
 - Where the forearms cross (the axe carried round to the far side), lift the upper arm's elbow to 75-95 and hang the lower one at 45-50: 5-7 cm stay between the bones. Less and one arm goes through the other.
-- **An overhead with a long haft**: both fists over the head and a hand's width ahead of it, both elbows open 95-115, the haft hanging down behind, the chest leaning back 12-18 deg, then folding forward 20-28 into the blow. It needs about .3 s more than a wind-up by the shoulder. A haft over the middle of the head goes through a helmet's crest: hold the fists 4-10 cm to the side.
+- **An overhead with a long haft**: both fists over the head and a hand's width ahead of it, both elbows open 95-115, the haft hanging down behind, the chest leaning back 12-18 deg, then folding forward to +40 through the blow (past 48 the back humps). The head comes down at up to 35 m/s, goes through the mark at nearly full speed and is slow .15 s later. It needs about .3 s more than a wind-up by the shoulder. A haft over the middle of the head goes through a helmet's crest: hold the fists 4-10 cm to the side.
 
 ## The legs under a cut
 - **Step into it, do not sink into it.** The front foot lands 55-65 cm ahead of the rear one, about .1 s before the hit; hips go down only 3-5 cm. Feet close together and hips dropping 12 cm looks like sitting down on the blow.
@@ -30,6 +33,7 @@ Worked examples: `examples/sword_combo/sword_combo.py` (two cuts), `examples/cut
 
 ## The contact
 - Decide the **hitting point on the weapon**: middle of the edge for a sword or axe, the ball of a mace, the tip for a thrust. That point is at the target at the hit, not "the sword".
+- The weapon passes its mark at three quarters of its peak or more, then stops within about .15 s. A chop may brake hard after it (a quarter of its speed left after .05 s was called right); what looks dead is a goal that stands still *at* the hit. `check.py` fails that.
 - For a first-person game put the contact on the camera's forward line at the swing's furthest reach. That is where the player aims.
 - Arm length at the hit: 90-98%. 93% is an elbow of 137 deg and still looks bent; above 98.5% it locks and pops when it bends again.
 - Reach is fixed by moving the body or the target, not by a stronger goal. Missed by more than 5 cm: step further, turn the chest further.
@@ -41,14 +45,25 @@ Worked examples: `examples/sword_combo/sword_combo.py` (two cuts), `examples/cut
 - Sweep the weapon's volume from the last pose to this one, in steps no longer than its thickness. Testing single poses misses fast weapons: an axe head moves up to .9 m in a frame at 30 fps.
 - Name the events so that `check.py` can use them: every event beginning with `hit` gets a report.
 
+## By kind of weapon
+- **A light blade needs the same coil as an axe**: chest 30 deg, weapon behind the body, a hang of 3-5 frames. With less "it wouldn't even cut a piece of paper".
+- **Loading a downward cut** is done by shoulders and back, not by lifting the hands beside the face: shoulder line side-on, rear elbow up and behind, front arm long across the chest, hands behind the rear shoulder. The measure that was liked in first person: chest 30-35 deg, front shoulder at most 12-14 cm forward and 4 up.
+- **A stab stays in** for about 9 frames (at 60), creeping on 1 cm a frame, then leaves to the side as the next wind-up.
+- **A long, top-heavy weapon at rest**: one hand near its head, the haft across the chest and nearly parallel to it. Carried high in the air, or pointing outward, it looks top-heavy and tiring. The hand slides down only as the attack begins.
+- Ask which weapon of the game sets the pace before you take one as the measure: some are fast on purpose.
+
 ## Combos
 - **One long clip holds the whole combo**, cut by events: hit window opens and closes, "may chain from", "may chain until". Follow-through then flows into wind-up by construction, with nothing blended.
 - If the player does not go on: hold the clip where it is and blend the layer out to the idle (.3-.6 s). End the last clip on its follow-through and let that blend do the return.
 - Later wind-ups are shorter than the first: the body is already coiled.
+- **A held pose is never one pose repeated.** Everything at 0 cm/s for .45 s at the bottom of a chop: "it doesn't feel natural because it holds exactly in the same spot". Let the weapon sink on, slower and slower (the last 7 deg over half a second, never under some 5-10 cm/s), the chest settle a few frames after the arms and start up again first, the weapon's head drag behind last. Only onward or down, no sway to the side, at most one small rebound. `check.py` fails a frozen hold.
 - Every one- or two-frame hold between blows is seen as a stutter. If the weapon's speed touches zero in the middle of a combo, a key is there twice: delete one.
 - Attacks begin and end on the idle's first frame unless they chain.
+- **An action the player repeats needs an entry point of its own**: the next shot of a bow, the next cast, blends from its own follow-through into its next draw. By way of the idle it feels terrible.
 
 ## Blocks, parries, reactions
+- A two-handed sword's block that was liked at first sight: both hands on the grip, blade nearly level and held outward, from low on the right up to high on the left.
+- A cut out of a block takes a normal swing's time and needs a real wind-up. Made quick because it was asked for quick, it was "way too fast"; its point must still cut through the crosshair.
 - A heavy weapon blocks, it does not flick: shaft across, sink under the blow, hold .25-.3 s, heave off.
 - A blocked attack can simply play **backwards** from the moment it is stopped (.8 of the speed), hits off. It is cheap and reads well, if the wind-up has no pop and no prop changes hands in it. Mute its sound events in reverse.
 - The one who is hit answers in the same frame, but a throw needs about 4 frames to develop.

@@ -13,10 +13,11 @@ A person's middle numbers in it: sole to ankle about 8, hip joints 78 over the a
 ## Modules
 | | |
 |---|---|
-| `curves` | `clock(a, b)`, `key(t, soft, (second, values...), ...)` smooth, no overshoot, `loop_key(t, period, soft, ...)`, `ease(t, a, b)` 0 to 1, `pulse(t, second, much)`, `run_out(t, start, stop, length, speed)` a distance whose speed only falls, `gauss(x, seconds)`, `spring(x, hertz, damping)`, `wander(t, seed, period, amount)` |
+| `curves` | `clock(a, b)`, `key(t, soft, (second, values...), ...)` smooth, no overshoot, `loop_key(t, period, soft, ...)`, `ease(t, a, b)` 0 to 1, `pulse(t, second, much)`, `run_out(t, start, stop, length, speed)` a distance whose speed only falls, `carry_on(t, at, way, start, stop, via)` fist and weapon from a hit into the next hang in one run, `gauss(x, seconds)`, `spring(x, hertz, damping)`, `wander(t, seed, period, amount)` |
 | `gait` | `Walk(rig, [Step], t)`, `Stand(rig, [Plant], share, t)`, `Run(rig, t, speed, beat)`; the dataclasses' comments name every option |
 | `performance` | `Performance(rig, t, feet, hips, height, chest, head, ahead)`: `.arms({...})`, `.hanging(side, ahead, bend, out, into, palm)`, `.from_chest(v)`, `.spot(part, rest_point)`, `.turned(part, v)`, `.balance(where, share)`, `.fingers(side, (second, set, seconds), ...)`, `.fist(side)`, `.held(name, side, length, bar=)`, `.prop(name, at, R)`, `.save(path, fps, start, end, loop, events)` |
 | `flow` | `Arm(spots, ways, elbow, bar, rod, calm, strict, ...)`, `Goal(what, where, much)`, `solve(...)` (called by `.arms`) |
+| `search` | `hand_way(rig, side, first, last, bar, rod, sides, keep, straight)` finds how a hand gets from one pose to another with something long in it, `follow(p, side, [(way, progress, from), ...])` its Arm, `best(cost, start, size)` the search itself, for any few numbers |
 | `hands` | `SETS`: relaxed, open, flat, grip, fist, claw, point; `grip(side, wide)`, `bent(side, curls, thumb)` |
 | `ragdoll` | `Ragdoll(rig, mass)`: `.start(pose, before, dt)`, `.hold(part, rest_point, to)`, `.let_go()`, `.beside(lines)`, `.run(dt, goal, tone)`; `shape`, `shapes`, `Played(...).save` |
 | `clip` | `Clip.load(path)`: `.t`, `.place(part)`, `.axes(part)`, `.events`, `.props`, `.repeated(n)` |
@@ -31,9 +32,11 @@ Part names: pelvis, spine_1.., neck_1.., head, and with `_l` or `_r`: clavicle, 
 - `bar`: how the handle lies in the hand; also give it to `held`. `rod=((-15, 92, 2),)`: from 15 cm behind the fist to 92 before it, 2 thick: kept out of body and floor. `calm` straightens the wrist, `strict` hardens the joint limits (4 normal, 10 for fast swings), `still` smooths.
 - `elbow=[Goal(None, rows, .6)]`: where the elbow shall be. The solver keeps elbows from standing in front of the chest or out like a wing by itself (`elbow_side` in `arms.py`), but not from looking dull or wide: a guard with raised fists wants the goal (`examples/first_clip`), and so does a free arm whose forearm dips into the belly: `p.from_chest((24, -25, 2))` lets the left one hang (`examples/cut_thrust`).
 - `p.elbow_out("l", wrist, 80)`: rows for that goal, the elbow turned 80 degrees out from hanging. **With both hands on one handle write it for both arms** (weight 6-60, less where only the pose matters).
+- `out` (15): the elbow keeps to its own side by itself. 0 turns that off.
+- `begin`: the whole arm as you expect it, where the solver would find a wrong twist (behind the shoulder, over the head). `follow()` fills it.
 - `fastest` (23 m/s) caps the weapon's end without a word. A quick one-handed cut wants 30, a game's fastest 46.
 - Seconds of work: two arms over 3 s take 3-10 s. `stages=((5, 30), (10, 15))` is a quick draft; add `(22, 20)` for blows.
-- Contact missed by more than 2-5 cm: he cannot reach. Move feet, chest, or the target.
+- Contact missed by more than 2-5 cm: he cannot reach. Move feet, chest, or the target. Before it solves it says "the left hand is asked 9 cm further than its arm reaches", with the seconds.
 
 ## Faults and what they mean
 | Message or sight | Meaning |

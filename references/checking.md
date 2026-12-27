@@ -3,7 +3,12 @@
 Cheapest first: numbers (a second), sheets (seconds), moving pictures, the engine. **A clip that fails the numbers is not shown to anyone. A clip that passes them is not good yet.**
 
 ## 1. Numbers
-`python scripts/tools/check.py clip.npz --rig rig.json [--walk] [--hit a-b] [--partner other.npz]`
+`python scripts/tools/check.py clip.npz --rig rig.json [--walk] [--hit a-b] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper]`
+
+- `--like`: a clip people approved. Joints then fail only where they go further than it does. A game's blow may bend a wrist more than a real one, but there is a point where it looks insane, and an approved clip says where.
+- `--eye ahead,up`: the game's camera in metres from the head bone. Prints each blow's way across the player's screen.
+- `--upper`: the clip owns chest and arms only; legs and hips are not judged.
+- **A clip made elsewhere**: `blender -b --factory-startup --python scripts/blender/read_clip.py -- attack.fbx rigs/hero.json out/attack.npz --event "hit 1=1.05" --held sword,weapon_r,r,+y,+z,78,14` makes a clip of any animation on your skeleton (.fbx, .glb, .blend). Every old clip can be checked, and be the measure for `--like`.
 
 | It prints | Must be | If not |
 |---|---|---|
@@ -15,12 +20,15 @@ Cheapest first: numbers (a second), sheets (seconds), moving pictures, the engin
 | handles in the hand | ok in every frame (fails) | the fist's spot (`rig.hand[s].fist`) or the finger set is wrong for this handle. The line must lie 1.6-4.5 cm out of the palm's bones with the fingers round it; then `grip_check.py` for the skin, and look at its four pictures |
 | pops | none, or explained: an impact, a foot swung in a brisk walk (up to 4.5 cm) | a key too many, a straight arm, a foot that lifts too fast |
 | joints that stutter | none in a walk (`--walk` fails on a knee over 40 deg/s); in a blow, only at the hit or as a foot lands | the ankle's height taken from the lowest point of the foot; hips that hit the end of a leg; two keys fighting |
-| the weapon's head slows down and is pushed on again | one rest between two hits; an overhead or a thrust after a cut may need its own lift | separate keys for run-out, lift and cock: one path and `curves.run_out()`, see swings-and-combos.md |
+| the weapon's head slows down and is pushed on again | none (fails). One rest where the blow has run out and one hang are allowed, .6 s or more apart | separate keys for run-out, lift and cock: one way and `curves.carry_on()`, see swings-and-combos.md |
+| the weapon hops in the run-out | none (fails): after a hit it only gets slower | a condition let go inside a repeated solve; a key too near the hit |
+| everything stands still | none (fails) over .12 s in the middle of a clip | let it sink on slower and slower, parts one after the other |
+| as the player sees it | a level cut: 0 deg, 2-3% off the line; a chop: 90 deg, 1%; no wiggles | write the head's way on the screen first |
 | foot creeps | under .3 cm (fails at 1) | plant edges, swivel about the wrong point |
 | under the floor | under .5 cm (fails at 1) | |
 | hit: peak against wind-up | 5-7 | timing-and-weight.md |
 | hit: hand, chest, weapon peaks | within .05 s of the hit, .1 for a slow overhead | |
-| hit: speed .05 s after | a third of the peak or more, unless it bites into something | moving goal |
+| hit: runs on after it | a quarter of what its peak would do or more, and at the hit 75% of the peak (fails) | moving goal |
 | hit: knees bent | rear knee under 60 in a cut, 35 in a thrust | hips further forward (`ahead` smaller), rear foot further back |
 | "To explain or to mend first" | every item has a reason you can name | `passed` alone only means that nothing is impossible |
 | hit: arm's length | 90-98.5% | step or chest |
@@ -67,6 +75,8 @@ The real meshes, every frame: how near hands and forearms come to the body and w
 `--gif` or `--mp4`. Sheets show poses and arcs; only motion shows rhythm. If you cannot watch video, read the speeds: `check.py` and every-frame sheets together replace most of it. Send people a GIF of every finished clip without being asked, in plain grey: they judge motion better without light and detail.
 
 ## 4. In its place
+**Compare the real weapon's axes and scale with the engine before you believe a picture.** One was filmed a quarter turn wrong and at the model's own scale instead of the prefab's; the clip was right, every number about its contacts was not. And if the game moves an arm after the clip (a second hand pinned to the grip), film with that step done.
+
 The engine's animator, the game's camera, the thickest armour, the other body. This finds what nothing before it can: wrong playback rate, a layer that blends, a weapon of another size.
 
 ## Test the tests

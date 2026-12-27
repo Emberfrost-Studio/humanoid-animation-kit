@@ -1,8 +1,11 @@
 """Prints everything hak/checks.py can say about clips, and fails (exit code 1) when something is beyond a real body.
 
-    python check.py clip.npz [more.npz] [--rig rig.json] [--walk] [--hit .55-.70] [--every] [--partner other.npz]
+    python check.py clip.npz [more.npz] [--rig rig.json] [--walk] [--hit .55-.70] [--every] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper]
 Any Python 3.10+ with numpy; Blender brings one: <blender>/<version>/python/bin/python. --hit: a time in which he is thrown about; joints may be whipped faster then.
---partner: a second person in the same space: how near the two bodies come (under 0 they are inside each other)."""
+--partner: a second person in the same space: how near the two bodies come (under 0 they are inside each other).
+--like: a clip people approved: joints fail only where they go further than it does. For a game's blows, whose wrists may do more than real ones.
+--eye: a game's camera, ahead,up in metres from the head bone: how straight each blow runs across the player's screen.
+--upper: the clip owns only chest and arms, legs and hips come from the game: they are not judged."""
 import argparse
 import sys
 from pathlib import Path
@@ -46,13 +49,16 @@ def own_limbs(c):
 
 def main():
     ap = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter, description=__doc__)
-    ap.add_argument("clips", nargs="+"), ap.add_argument("--rig"), ap.add_argument("--walk", action="store_true"), ap.add_argument("--hit"), ap.add_argument("--every", action="store_true"), ap.add_argument("--partner")
+    ap.add_argument("clips", nargs="+"), ap.add_argument("--rig"), ap.add_argument("--walk", action="store_true"), ap.add_argument("--hit"), ap.add_argument("--every", action="store_true"), ap.add_argument("--partner"), ap.add_argument("--like"), ap.add_argument("--eye"), ap.add_argument("--upper", action="store_true")
     args = ap.parse_args()
     rig, bad, explain = Rig(args.rig) if args.rig else None, 0, []
+    like = checks.furthest(Clip.load(args.like)) if args.like else None
     for path in args.clips:
         c = Clip.load(path)
         hit = tuple(float(x) for x in args.hit.split("-")) if args.hit else None
-        rows = checks.joint_report(c, hit, args.every)
+        rows = checks.joint_report(c, hit, args.every, like)
+        legs = ("hip", "knee", "ankle", "left foot", "right foot") if args.upper else ()
+        rows = [x for x in rows if not legs or not x[1].startswith(legs)]
         hard = sum(h for h, _ in rows)
         bad += hard
         print(f"\n{path}: {len(c)} frames at {c.fps}, {(len(c) - 1) / c.fps:.2f} s, events {c.events or 'none'}")
@@ -62,10 +68,10 @@ def main():
         print("  the fastest points (cm a frame) and their hardest change of speed between two frames:")
         for n, m in checks.motion(c).items():
             print(f"    {n:<14}{m['fastest']:6.1f} at {m['when']:.2f} s ({m['metres']:.1f} m/s)   change {m['jump']:5.1f} at {m['jumps_at']:.2f} s")
-        pops = checks.pops(c, hit)
+        pops = [x for x in checks.pops(c, hit) if not legs or not x[0].startswith(legs)]
         print("  pops: " + (", ".join(f"{n} {t:.2f} s ({v:.1f} cm)" for n, t, v in pops) or "none"))
         explain += [f"{len(pops)} pops"] if pops else []
-        caught = checks.hitches(c, hit)
+        caught = [x for x in checks.hitches(c, hit) if x[0] not in legs]
         print("  joints that stutter: " + (", ".join(f"{dict(l='left', r='right')[s]} {j} {t:.2f} s ({v:.0f} deg/s lost and got back)" for j, s, t, v in caught[:8]) or "none"))
         if args.walk:                                              # nothing hits him in a walk: his knees have no excuse
             bad += sum(j == "knee" for j, *_ in caught)
@@ -90,16 +96,31 @@ def main():
             empty = checks.empty_grips(c, rig)
             print("  handles in the hand: " + ("; ".join(f"the {n} {what}, {dict(l='left', r='right')[s]} {a:.2f}-{b:.2f} s" for s, n, what, a, b in empty) or "ok"))
             bad += len(empty)
-        for s, f in checks.feet(c, rig, hit).items():
+        for s, f in ({} if args.upper else checks.feet(c, rig, hit)).items():
             print(f"  {dict(l='left', r='right')[s]} foot: planted {f['planted']:.0%} of the time, creeps {f['slide']:.2f} cm while flat" + (f", goes {f['sink']:.2f} cm under the floor" if rig else ""))
             bad += f["slide"] > 1 or f["sink"] > 1
         for n, row in checks.blows(c):
             if row["peak against wind-up"] < 4 or max(abs(row[k]) for k in ("weapon peaks, s after the hit", "hand peaks", "chest peaks")) > .11:
                 explain.append(f"{n}: weak wind-up, or a peak far from the hit")
+            if "of what its peak would do, %" in row and (row["of what its peak would do, %"] < 24 or row["at the hit still, % of its peak"] < 75):
+                bad += 1
+                explain.append(f"{n}: the weapon stops in the hit: let it go through its mark and stop within .15 s after it")
             print(f"  {n}: " + ", ".join(f"{k} {v:.2f}" if abs(v) < 1 else f"{k} {v:.1f}" for k, v in row.items()))
         for a, b, rests in checks.restarts(c):
+            bad += 1
             explain.append(f"the weapon's head stops and starts between {a:.2f} and {b:.2f} s")
-            print("  the weapon's head slows down and is pushed on again at " + ", ".join(f"{s:.2f} s ({v:.1f} m/s)" for s, v in rests) + ": one rest between two hits is enough")
+            print("  the weapon's head slows down and is pushed on again at " + ", ".join(f"{s:.2f} s ({v:.1f} m/s)" for s, v in rests) + ": one rest where the blow has run out and one hang before the next are enough, half a second or more apart")
+        for n, s, low, high in checks.hops(c):
+            bad += 1
+            print(f"  !! the weapon hops in the run-out of {n} at {s:.2f} s: {low:.1f} m/s, then {high:.1f} again. After a hit it may only get slower")
+        stops = checks.frozen(c)
+        if stops:
+            bad += len(stops)
+            print("  !! everything stands still at " + ", ".join(f"{a:.2f}-{b:.2f} s" for a, b in stops) + ": one pose repeated. Let the weapon sink on ever slower, and stop and start arms, chest and weapon one after the other")
+        for n, tilt, off, turns in checks.on_screen(c, *eye) if (eye := [float(x) for x in args.eye.split(",")] if args.eye else None) else []:
+            print(f"  {n} as the player sees it: {tilt:.0f} deg against level, leaves a straight line by {off:.1f}% of half the picture's height, wiggles {turns} times")
+            if turns > 1 and off > 2:
+                explain.append(f"{n} wiggles on the screen")
         r = checks.rest_share(c)
         print(f"  hands slower than .5 m/s against the chest: left {r['l']:.0%}, right {r['r']:.0%} of the time")
         if c.loop:

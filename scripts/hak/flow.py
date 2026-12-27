@@ -51,6 +51,8 @@ class Arm:
     follow: float = .5                              # how firmly the collar bones go with the arm instead of by themselves
     open: float = 12.                               # the least bend of the elbow, degrees: 12 is a long arm, 25-35 (97 to 95 % of its length) a blow at full reach that does not snap the elbow
     wrist: float = 1.                               # how much further than a real wrist it may bend and the forearm roll. A game blow with two fists on a haft may need 1.2-1.4; people see it above that
+    out: float = 15.                                # how firmly the elbow keeps to its own side (0 to 130 degrees about the line from shoulder to wrist). 0: only the joints' limits count, and it will fold in before the chest
+    begin: tuple = ()                               # (elbow, wrist, hand's axes) rows: the whole arm as you expect it. The solver begins there instead of hanging; behind the shoulder or over the head it otherwise finds a wrong twist. search.follow() fills it
     collar_speed: float = 200                       # degrees a second. Busy shoulders are the first thing people see
 
 
@@ -119,6 +121,27 @@ class _Side:
         L = _rows((cos(x), sin(x), 0. * x), (-sin(x), cos(x), 0. * x), (0. * x, 0. * x, 0. * x + 1))
         return dict(A=A, E=E, W=W, H=H, fist=W + H @ self.fist, bar=_each(H @ L, self.bar), own=own)
 
+    def back(self, E, W, H):
+        """The ten numbers of an arm that is known by its elbow, wrist and hand: chain() the other way round."""
+        g, A = self.g, self.at + self.C @ self.out
+        inside = lambda v: np.einsum("nji,nj->ni", self.C, v)
+        u, f = norm(E - A), norm(W - E)
+        v = flat(f, u)
+        own = np.stack([inside(u), inside(v), np.cross(inside(u), inside(v))], -1) @ self.ref.T
+        turn, last = np.empty((len(E), 3)), None
+        for i, M in enumerate(own):
+            a = np.arccos(np.clip((np.trace(M) - 1) / 2, -1, 1))
+            axis = norm(np.array([M[2, 1] - M[1, 2], M[0, 2] - M[2, 0], M[1, 0] - M[0, 1]]) + 1e-12)
+            turn[i] = min((axis * (a + 2 * np.pi * k) for k in (-1, 0, 1)), key=lambda x: np.linalg.norm(x - (0 if last is None else last)))      # the same turn, written so that it goes on from the frame before
+            last = turn[i]
+        bend = np.arccos(np.clip(dot(u, f), -1, 1))
+        n = -np.sin(bend)[:, None] * u + np.cos(bend)[:, None] * v
+        Q = H * [1, 1, g]
+        fore = np.einsum("nji,nj->ni", Q, f)
+        mw = np.einsum("nij,nj->ni", Q, norm(np.array([0, 1., 0]) - fore * fore[:, 1:2]))
+        roll = np.arctan2(dot(mw, np.cross(f, n)), dot(mw, n))
+        return np.column_stack([turn, bend, -g * roll, np.arctan2(-g * fore[:, 2], fore[:, 0]), np.arcsin(np.clip(fore[:, 1], -1, 1)), 0 * roll, 0 * roll, 0 * roll])
+
     def ways(self, th, k):
         """The joints as people measure them (arms.angles): rows of (degrees, easy, possible)."""
         u, v = k["own"][..., 0], k["own"][..., 1]
@@ -137,6 +160,18 @@ class _Side:
         return rows
 
 
+def _open(A, E, W, own, g):
+    """How far the elbow is from its own side: up to 0 inside 0..130 degrees about the line from shoulder to wrist (0 hangs, + out), 1.4 at the worst; 0 for a straight arm and one that hangs. The same reading as checks.inward_elbows, without its jumps."""
+    ax, wide = norm(W - A), lambda x, a, b: np.clip((x - a) / (b - a), 0, 1)
+    off = E - A - ax * dot(E - A, ax)[:, None]
+    down = norm(np.array([0, -1., 0]) + ax * ax[:, 1:2])
+    side = np.cross(ax, down) * g
+    ahead = np.clip(dot(side, own) / .25 + 4 * np.maximum(-dot(ax, own), 0), -1, 1)[:, None]      # behind the shoulder the two sides change places
+    way, up = .42 * down + .91 * side * ahead, wide(ax[:, 1], .4, .6)[:, None]
+    way = norm(way * (1 - up) + flat(own, ax) * up)                                # with a raised hand only out against in past the head says anything
+    return np.maximum(.42 - dot(norm(off), way), 0) * wide(np.linalg.norm(off, axis=1), .5, 2.5) * (1 - wide(abs(ax[:, 1]), .84, .92)) * wide(np.linalg.norm(W - A, axis=1), 12, 24)
+
+
 def _pick(v, pick):
     return v[pick] if v.ndim == 2 else v
 
@@ -146,6 +181,27 @@ def _touch(p, a, b):
     d = b - a
     u = np.clip(((p - a[:, None]) * d[:, None]).sum(-1) / np.maximum((d * d).sum(-1), 1e-9)[:, None], 0, 1)
     return np.sqrt(((p - a[:, None] - d[:, None] * u[..., None]) ** 2).sum(-1) + 1e-9)
+
+
+def beyond(poses, arms, t, both=None, least=3., collar=4.):
+    """[(side, from, to, cm)]: where the goals ask a hand further from its shoulder than the arm is long. Known before anything is solved, from the goals alone. collar: what the collar bone can add."""
+    rig, N, out = poses[0].rig, len(poses), []
+    rows = lambda v: np.broadcast_to(np.asarray(v, float), (N, 3))
+    way = {s: next((norm(rows(g.where)) for g in a.ways if isinstance(g.what, str)), None) for s, a in arms.items()}
+    asks = [(s, g.what, rows(g.where), np.broadcast_to(np.asarray(g.much, float), (N,))) for s, a in arms.items() for g in a.spots]
+    if both and way[both[0]] is not None:                                          # the other hand goes where the first one's goals put the haft
+        asks += [(both[1], 0, at - way[both[0]] * w + way[both[0]] * np.broadcast_to(np.asarray(both[2], float), (N,))[:, None], np.where(np.broadcast_to(np.asarray(both[3], float), (N,)) > .5, much, 0)) for s, w, at, much in asks if s == both[0] and np.isscalar(w)]
+    for s in arms:
+        S, far = np.array([p.at_point(rig.chest, rig.pivot[f"upperarm_{s}"]) for p in poses]), np.zeros(N)
+        for one, what, at, much in asks:
+            if one == s:
+                if np.isscalar(what) and way[s] is not None:
+                    at, what = at - way[s] * what, 0
+                hand = np.linalg.norm(rig.hand[s].fist) + abs(what) if np.isscalar(what) else np.linalg.norm(what)
+                far = np.maximum(far, (np.linalg.norm(at - S, axis=1) - hand - collar - rig.upper - rig.fore) * (much > max(.25, .8 * much.max())))      # a contact counts at its own moment, not while its goal still flies by
+        on = np.flatnonzero(far > least)
+        out += [(s, float(t[r[0]]), float(t[r[-1]]), float(far[r].max())) for r in (np.split(on, np.flatnonzero(np.diff(on) > 12) + 1) if len(on) else [])]
+    return out
 
 
 def solve(poses, arms, t, both=None, more=(), rate=60, stages=((5, 30), (10, 20), (22, 20)), smooth=1., clear=2.5, girth=1., start=None, say=True):
@@ -190,6 +246,7 @@ def solve(poses, arms, t, both=None, more=(), rate=60, stages=((5, 30), (10, 20)
         u = k["own"][..., 0]                                                       # the collar bone rises a third of the arm's lift over 30 degrees, and comes ahead a little as the arm reaches
         lifted, reach = np.degrees(np.arccos(np.clip(-u[:, 1], -.9999, .9999))), relu(u[:, 2]) + .6 * relu(-u[:, 0] * side[s].g)
         r += [math.sqrt(a.follow) / 4 * (np.degrees(th[:, 8]) - np.clip((lifted - 30) / 3, 0, 18)), math.sqrt(a.follow) / 4 * (np.degrees(th[:, 9]) - 10 * reach)]
+        r.append(math.sqrt(a.out) * 2 * _open(k["A"], k["E"], k["W"], side[s].C[..., 0] * side[s].g, side[s].g))
         limb = np.stack([k["E"], (k["E"] + k["W"]) / 2, k["W"]], 1)
         for p, q, thick in solid[:3] + solid[7:]:
             r += list((relu(thick + 4 - _touch(limb, p, q)) / 3).T)
@@ -209,8 +266,12 @@ def solve(poses, arms, t, both=None, more=(), rate=60, stages=((5, 30), (10, 20)
     def tip(s, k):
         return k["fist"] + k["bar"] * max((x[1] for x in arms[s].rod), default=0)
 
+    asked = beyond(poses, arms, t, both)
+    if say:
+        for s, a, b, cm in asked:
+            print(f"  note: the {dict(l='left', r='right')[s]} hand is asked {cm:.0f} cm further than its arm reaches, {a:.2f}-{b:.2f} s: step, lean or turn the chest, or everything else bends to get there")
     fast = {s: np.append(SPEEDS[:8], np.radians([arms[s].collar_speed] * 2)) for s in names}
-    ways = {s: np.tile(REST, (n, 1)) if start is None else np.asarray(start[s])[pick] for s in names}
+    ways = {s: np.asarray(start[s])[pick] if start is not None else side[s].back(*(np.asarray(v, float)[pick] for v in arms[s].begin)) if len(arms[s].begin) else np.tile(REST, (n, 1)) for s in names}
     D, S = 10, len(names)
 
     def fit(knots, rounds, ways):
@@ -304,7 +365,7 @@ def solve(poses, arms, t, both=None, more=(), rate=60, stages=((5, 30), (10, 20)
 
     for knots, rounds in stages:
         ctl, ways = fit(knots, rounds, ways)
-    full, off = _basis(t, ts[0], ts[-1], stages[-1][0]), {"joints": {}}
+    full, off = _basis(t, ts[0], ts[-1], stages[-1][0]), {"joints": {}, "beyond": asked}
     for s, a in arms.items():
         th, here = full @ ctl[s], _Side(s, poses, a)
         k, g, deg = here.chain(th), here.g, np.degrees(th)

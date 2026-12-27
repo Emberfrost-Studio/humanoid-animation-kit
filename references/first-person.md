@@ -17,6 +17,8 @@ One set of full-body clips for everybody: what the player sees is what his oppon
 - First frame of drawing a weapon: nothing in view, then it comes in.
 - Sword at rest: the hand about halfway from the middle to the right edge, blade upright. Test 90-120 deg horizontal view.
 
+Measure the blows as the player sees them: `check.py clip.npz --rig rig.json --eye .02,.07` prints each stroke's slope and how far it leaves a straight line. For clips that own only the upper body add `--upper`.
+
 ## Conflicts and who wins
 | First person wants | Third person wants | What worked |
 |---|---|---|
