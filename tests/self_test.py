@@ -79,6 +79,14 @@ if wanted("walk"):                                                 # twelve walk
     run("and the checker says so unasked", python, script("scripts", "tools", "check.py"), rejected[0], "--rig", rig, must_fail=True)
     run("clips land on one beat", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak import checks; from hak.clip import Clip; assert all(checks.landings(Clip.load(f)) == dict(l=[0.], r=[.5]) for f in {rejected!r})")
 if wanted("walk"):
+    for speed in (60, 110, 170, 250):
+        if run(f"write a steady walk, {speed} cm/s", python, script("examples", "walk", "stride.py"), rig, o(f"stride_{speed}.npz"), "--speed", str(speed), *(["--cycle", ".5833"] if speed == 250 else [])):
+            run("check it", python, script("scripts", "tools", "check.py"), o(f"stride_{speed}.npz"), "--rig", rig, "--walk")
+    still = f"import sys; sys.path.insert(0, {script('scripts')!r}); import numpy as np; from hak import checks; from hak.clip import Clip; c = Clip.load({o('stride_250.npz')!r}); low = lambda c: [n for n, v, least, _ in checks.alive(c) if v < least]; j = c.part; assert not low(c), low(c); "
+    run("feet on one line are seen", python, "-B", "-c", still + "c.at[:, j('foot_l'), 0] -= 5; assert low(c) == ['ankles apart as they pass'], low(c)")
+    run("a dead chest and head are seen", python, "-B", "-c", still + "c.A[:, j('head')] = c.A[:1, j('head')]; assert low(c) == ['head turns, nods and leans'], low(c); c.A[:, j('chest')] = c.A[:1, j('chest')]; c.at[:, [j('upperarm_l'), j('upperarm_r')], 1] = c.at[:, [j('chest')], 1] + 20; assert low(c) == ['chest and head are pinned; both shoulders dip'], low(c)")
+    run("the marks agree with the planted feet, and the shoulders live", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); import numpy as np; from hak.body import Rig; from hak.curves import clock; from hak.gait import Stride, striding; from hak.clip import Clip; r = Rig({rig!r}); leg = r.thigh + r.calf; far = [Stride(r, clock(-c, 2 * c), striding(v / leg), c, v) for v, c in ((85, 1.3), (170, .87), (250, .583))]; print([(f.miss.max().round(1), round(f.hoist, 2)) for f in far]); assert all(f.miss.max() < 15 and f.hoist < 3 for f in far); c = Clip.load({o('stride_250.npz')!r}); ahead = np.einsum('nji,nj->ni', c.axes('chest'), c.place('upperarm_l') - c.place('chest'))[:, 2]; print(np.ptp(ahead)); assert np.ptp(ahead) > 1")
+if wanted("walk"):
     run("the walk pushes off", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak import checks; from hak.clip import Clip; w = checks.walk(Clip.load({o('walk.npz')!r})); assert all(v > 50 for n, v in w.items() if 'toes leave' in n) and all(v < 35 for n, v in w.items() if 'other heel' in n) and sum('toes leave' in n for n in w) == 2, w")
 if wanted("walk"):
     blender("the hands pass beside the thighs", "touch.py", "--rig", rig, "--need", "2", "--every", "3", on=o("walk.blend"))

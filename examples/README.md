@@ -5,6 +5,7 @@ Each is one file that writes a `.npz` clip; the GIF beside it is that clip on th
 | Folder | What it shows | Seconds |
 |---|---|---|
 | `first_clip/punch.py` | the smallest whole clip; copy this | 1.6 |
+| `walk/stride.py` | a steady walk at any pace that loops, from its joints; `--speed --cycle --arms --lean` | 0.6-1.5 |
 | `walk/walk.py` | a loop from footsteps; `--mood calm, brisk, heavy`, `--beat --stride --width --swing` | 1.2 |
 | `run/run.py` | a loop with real flight | .66 |
 | `sword_combo/sword_combo.py` | two cuts that chain, moving goals, sword in one hand, free arm | 2.8 |

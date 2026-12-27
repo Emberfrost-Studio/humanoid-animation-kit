@@ -171,6 +171,9 @@ def main():
                         print(f"  {'!! ' * (v > 42)}{n} thigh swings {v:.0f} deg further than from lift-off to landing (people: under 30, at most 42)" + (": it kicks and comes back" if v > 42 else ""))
                         if 30 < v <= 42:
                             explain.append(f"{n} thigh overshoots its landing by a lot")
+                for n, v, least, unit in checks.alive(c):
+                    bad += v < least
+                    print(f"  {'!! ' * (v < least)}{n}: {v:.1f} {unit} over a step (at least {least:.1f})" + (": too still, or too close" if v < least else ""))
         if args.walk and found:
             flies = np.median([f["lifts"] for f in found]) < .5
             sets = {n: x for n, x in human.load().items() if (n == "jog") == flies}

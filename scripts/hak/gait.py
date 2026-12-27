@@ -1,4 +1,5 @@
-"""Feet, weight and hips. Three ways to write the feet:
+"""Feet, weight and hips. Four ways to write the feet:
+    Stride(rig, t, striding(pace), cycle, speed)   a steady walk from its joints, at any pace. The first choice for a loop.
     Walk(rig, [Step(...), ...], t)            a walk from a list of footsteps: heel lands, foot rolls, toe leaves. Stops and uneven steps need nothing special.
     Stand(rig, [Plant(...), ...], share, t)   anything else (fight steps, turns on the spot, a lunge): where each foot stands, from when to when, and who carries the weight.
     Run(rig, t, speed=420, beat=.33)          a run: flight between the steps, so it is not a fast walk.
@@ -410,6 +411,137 @@ class Run:
                 pitch[q] = -math.degrees(c) + plant[m]
                 cap[q] = pitch[q] + c0 * (1 - smooth(k[m] / .25)) + c1 * smooth((k[m] - .8) / .2)
         return dict(ankle=ankle, pitch=pitch, cap=cap, yaw=np.full(n, side * float(self.out)), down=down)
+
+
+SETTLE = 4.                                                     # degrees
+
+
+def ring(knots, x):
+    """A curve that closes: the roundest way through (share of the step, value) marks, read at the shares x."""
+    at = np.array(knots, float)
+    n = len(at)
+    xs, ys = np.concatenate([at[:, 0] + k for k in (-1, 0, 1)]), np.tile(at[:, 1], 3)
+    return _spline(np.append(xs, xs[0] + 3), np.append(ys, ys[0]), (np.asarray(x) - at[0, 0]) % 1 + at[0, 0], 0, 0)
+
+
+def striding(pace):
+    """The manner of an ordinary upright walk ahead for Stride(), at `pace` legs a second (a leg is hip to ankle: 1 = a stroll of .85 m/s, 2.1 = hurrying as fast as people walk, 3.1 = what many games call walking, where people would run).
+    A few marks a leg, set for a stroll, a hurry and a game's walk, and mixed in between; thigh, knee and foot stay in the ordinary ranges (hak/ranges.json). To change a character's walk, change these."""
+    mix = lambda *v: float(np.interp(pace, (1, 2.1, 3.1), v))
+    wave = lambda a, b: [(q / 8, a * math.cos(math.pi * q / 4) + b * math.sin(math.pi * q / 4)) for q in range(8)]
+    lifts = mix(.54, .50, .50)
+    leg = {"thigh ahead": [(0, mix(22, 30, 30.5)), (.45, mix(-6, -3.5, -7)), (lifts + .01, mix(4, 1.5, -.5)), (mix(.89, .86, .87), mix(30.5, 33.5, 40.5))],                       # lands, farthest behind, toes leave, farthest in front
+           "knee bent": [(0, mix(17, 22, 27.5)), (.12, mix(14, 19, 24.5)), (mix(.27, .27, .33), mix(9.5, 11.5, 23)), (mix(.73, .73, .72), mix(61.5, 78, 71)), (.95, mix(2, 11.5, 7))],   # lands, takes the weight, stands, swings through, reaches
+           "foot toes down": [(0, mix(-14, -11.5, -12)), (.13, 0), (.33, mix(14, 13, 17.5)), (mix(.60, .62, .59), mix(64, 67, 67)), (.9, mix(-19.5, -18, -21))],                    # heel lands, flat, heel comes up, toes leave, toes up again
+           "hips turned ahead": wave(mix(4, 6, 6), 1), "hips dropped": wave(mix(-.3, .3, .4), mix(-1.2, -1.8, -2.2)), "hips toward": wave(mix(-.6, 0, 0), mix(2.2, 1.5, 1)),
+           "lifts": lifts, "lands": mix(.36, .42, .40), "wide": 7.4, "out": 5.}
+    return {"l": leg, "r": leg}
+
+
+class Stride:
+    """A steady walk from the JOINTS: hip, knee and foot follow their own curves over the step, as people's do; planted feet are planted, and the hips ride as high as the standing knee's bend asks for.
+    Walk() above plans the foot and leaves the knee to follow: fine for stops and odd steps, but a quick or low walk kicks its knees up that way.
+    manner: {"l": {...}, "r": {...}}, for each leg marks (share of its step, value) over one step from its contact, for "thigh ahead", "knee bent", "foot toes down", "hips turned ahead", "hips dropped" (degrees),
+    "hips toward" (cm), and numbers "lifts" (share of the step at which the foot leaves), "wide" (cm from the middle line to the ankle), "out" (toe-out), "lands" (how much of its way under him the planted foot has ahead of the hips, .4-.5; without it the curves say). cycle: seconds for two steps. ahead, left: cm a second."""
+
+    set_height, foot_turn, _joints, _hip, _hip_at = Run.set_height, _Balance.foot_turn, Run._joints, Run._hip, Run._hip_at
+
+    def __init__(self, rig, t, manner, cycle, ahead, left=0., first=0., clear=1.2, least=4.):
+        self.rig, self.t, self.manner, self.cycle, self.clear = rig, t, manner, cycle, clear
+        self.HIP = rig.pivot["thigh_l"] - rig.pivot["pelvis"]
+        self.start = {"l": first, "r": first + cycle / 2}
+        share = lambda f: (t - self.start[f]) / cycle
+        both = lambda n: (ring(manner["l"][n], share("l")) - ring(manner["r"][n], share("r"))) / 2       # what the left side does and what the right does are one movement of the hips
+        self.hips = np.column_stack([-both("hips turned ahead"), np.zeros(len(t)), -both("hips dropped")])
+        self.base = np.column_stack([both("hips toward") + left * (t - first), np.zeros(len(t)), ahead * (t - first)])
+        self.speed = np.array([left, 0, ahead])
+        stand = {f: self._stands(f) for f in "lr"}
+        # how high the hips ride: each standing leg says it by the bend of its knee, and the weight goes over from one to the other while both are down
+        hang = np.array([ry(h[0]) @ rz(h[2]) @ self.HIP for h in self.hips]), np.array([ry(h[0]) @ rz(h[2]) @ (self.HIP * [-1, 1, 1]) for h in self.hips])
+        says, load, most = [], [], np.full(len(t), 1e9)
+        long = lambda bend: rig.thigh ** 2 + rig.calf ** 2 + 2 * rig.thigh * rig.calf * np.cos(np.radians(bend))
+        for f, h in zip("lr", hang):
+            d = stand[f]
+            soon = d["own"] > .8                                             # about to land: he already goes by where this foot will stand
+            own, number = d["own"] - soon, d["number"] + soon
+            ankle = np.where(soon[:, None], self._rolls(f, own)[0] + self.place[f](number), d["ankle"])
+            off = np.hypot(*(self.base + h - ankle)[:, [0, 2]].T) ** 2
+            says.append(ankle[:, 1] + np.sqrt(np.maximum(long(ring(manner[f]["knee bent"], own)) - off, 100)) - h[:, 1])
+            most = np.where(d["down"], np.minimum(most, d["ankle"][:, 1] + np.sqrt(np.maximum(long(least) - off, 100)) - h[:, 1]), most)
+            middle = (manner[f]["lifts"] - .5) / 2                           # of the time both feet are down; what one leg gives up the other takes, also when there is no such time
+            half = max(middle, .04)
+            load.append(smooth((own - middle + half) / (2 * half)) * (1 - smooth((own - .5 - middle + half) / (2 * half))) + 1e-6)
+        y = gauss((says[0] * load[0] + says[1] * load[1]) / (load[0] + load[1]), .035 * cycle)
+        wide, over = round(.12 * cycle * RATE), np.maximum(y - most, 0)     # where a leg is too short he sinks into it beforehand and rises slowly, as in _Balance.set_height
+        self.short = over
+        self.base[:, 1] = y - gauss(over[np.clip(np.arange(len(t))[:, None] + np.arange(-wide, wide + 1), 0, len(t) - 1)].max(1), .05 * cycle)
+        self.pelvis, self.com = self.base.copy(), self.base[:, [0, 2]]
+        self.miss, self.hoist = np.zeros((2, 2)), 0.                        # degrees (leaving, landing; thigh, knee) between the marks and what the planted foot makes of the leg: over 8 in a quick walk or 15 in a stroll the swing is visibly bent to fit, so change the marks; cm the foot had to be lifted clear
+        self.foot = {f: self._foot(f, stand[f]) for f in "lr"}
+
+    def _rolls(self, f, own):
+        """(ankle from the point under the flat ankle, pitch, toes) of a foot on the floor: heel, sole or ball carries it, whichever its pitch says, landing or leaving."""
+        r, side, m = self.rig, 1 if f == "l" else -1, self.manner[f]
+        pitch = ring(m["foot toes down"], own)
+        pitch = np.sign(pitch) * (np.hypot(pitch, SETTLE) - SETTLE)          # he settles on the sole: rolling straight from heel to toe would throw the ankle and jolt the knee
+        k = np.clip((own - m["lifts"] * .7) / (m["lifts"] * .3), 0, 1.5)
+        cap = np.where(pitch > 0, np.minimum(25 * k ** 3, .5 * np.maximum(pitch, 0)), pitch)
+        yaw, flat, ankle = ry(side * m["out"]), np.array([0, r.sole, 0]), np.empty((len(own), 3))
+        heel, tip = flat + yaw @ r.heel, flat + yaw @ np.array([0, -r.sole, r.ball[2] + r.toe_length])
+        for i, (p, c) in enumerate(zip(pitch, cap)):
+            ankle[i] = heel - yaw @ rx(p) @ r.heel if p <= 0 else tip - yaw @ rx(c) @ np.array([0, -(r.sole + r.ball[1]), r.toe_length]) - yaw @ rx(p) @ r.ball
+        return ankle, pitch, cap
+
+    def _stands(self, f):
+        """Where this foot stands in every step: where its joints' curves would have it, on the middle of the time it is down."""
+        t, n, m, r, side = self.t, len(self.t), self.manner[f], self.rig, 1 if f == "l" else -1
+        number, own = np.floor((t - self.start[f]) / self.cycle + 1e-9), ((t - self.start[f]) / self.cycle + 1e-9) % 1
+        s = np.linspace(.04, m["lifts"] - .04, 40)
+        th, kn = np.radians(ring(m["thigh ahead"], s)), np.radians(ring(m["knee bent"], s))
+        turned = -np.radians(ring(m["hips turned ahead"], s)) * side
+        reach = r.thigh * np.sin(th) + r.calf * np.sin(th - kn) - side * self.HIP[0] * np.sin(turned) - self._rolls(f, s)[0][:, 2]
+        z = m["lands"] * self.speed[2] * m["lifts"] * self.cycle if "lands" in m else float(np.mean(reach + self.speed[2] * s * self.cycle))
+        lateral = side * m["wide"] + self.speed[0] * m["lifts"] / 2 * self.cycle      # beside its own hip on the middle of the time it is down
+        self.place = getattr(self, "place", {}) | {f: lambda k, x=lateral, z=z: np.stack([x + self.speed[0] * (self.start[f] + k * self.cycle - self.start["l"]), 0 * k, z + self.speed[2] * (self.start[f] + k * self.cycle - self.start["l"])], -1)}
+        ankle, pitch, cap = self._rolls(f, own)
+        return dict(ankle=ankle + self.place[f](number), pitch=pitch, cap=cap, down=own <= m["lifts"], number=number, own=own)
+
+    def _foot(self, f, d):
+        t, m, side, dt, out = self.t, self.manner[f], 1 if f == "l" else -1, 1 / RATE, np.full(len(self.t), (1 if f == "l" else -1) * float(self.manner[f]["out"]))
+        ankle, pitch, cap = d["ankle"].copy(), d["pitch"], d["cap"].copy()
+        T = (1 - m["lifts"]) * self.cycle
+        for number in np.unique(d["number"]):
+            air = np.flatnonzero((d["number"] == number) & ~d["down"])
+            e = self.start[f] + (number + m["lifts"]) * self.cycle
+            b = e + T
+            if len(air) < 2:
+                continue
+            fix, k = [], (t[air] - e) / T
+            for at, n, own in ((e, number, m["lifts"]), (b, number + 1, 0.)):         # what the planted foot makes of the joints as it leaves and lands, against their own curves
+                three, shares = np.array([at - dt, at, at + dt]), own + np.array([-dt, 0, dt]) / self.cycle
+                A = self._rolls(f, shares)[0] + self.place[f](np.array([n]))
+                J = np.array([self._joints(self._hip_at(f, q), a) for q, a in zip(three, A)]) - np.column_stack([ring(m["thigh ahead"], shares), ring(m["knee bent"], shares)])
+                fix.append((J[1], (J[2] - J[0]) / (2 * dt), A[1]))
+            (J0, W0, A0), (J1, W1, A1) = fix
+            whole = t[0] + dt < e and b < t[-1] - dt                          # the steps cut off at the ends of the clock say nothing
+            if whole:
+                self.miss = np.maximum(self.miss, np.abs([J0, J1]))
+            own = m["lifts"] + k * (1 - m["lifts"])
+            thigh, knee = (ring(m[c], own) + hermite5(k, T, J0[i], W0[i], 0, J1[i], W1[i], 0) for i, c in enumerate(("thigh ahead", "knee bent")))
+            knee = np.maximum(knee, 3)
+            cap[air] = pitch[air] + (d["cap"][air[0]] - pitch[air[0]]) * (1 - smooth(k / .3)) if pitch[air[0]] > 0 else pitch[air]
+            for j, q in enumerate(air):
+                h, a, c = self._hip(f, q), math.radians(thigh[j]), math.radians(thigh[j] - knee[j])
+                level = smooth(k[j]) * (A1[0] - A0[0]) + A0[0] - h[0]
+                fall = -self.rig.thigh * math.cos(a) - self.rig.calf * math.cos(c)
+                ankle[q] = h + [level, -math.sqrt(max(fall ** 2 - level ** 2, 1)), self.rig.thigh * math.sin(a) + self.rig.calf * math.sin(c)]
+            under = np.array([ankle[q][1] + _Balance._lowest(self, pitch[q], cap[q]) for q in air])
+            need = np.maximum(self.clear * np.minimum(1, 6 * np.minimum(k, 1 - k)) - under, 0)            # lifted only where the sole would graze, and gently: one graze near the landing may not hoist the whole leg
+            wide = max(round(.1 * len(air)), 1)
+            most = need[np.clip(np.arange(len(air))[:, None] + np.arange(-wide, wide + 1), 0, len(air) - 1)].max(1)
+            self.hoist = max(self.hoist, float(most.max()) * whole)
+            ankle[air, 1] += gauss(most, .06 * T) * smooth(np.minimum(k, 1 - k) / .15)
+        return dict(ankle=ankle, pitch=pitch, cap=cap, yaw=out, down=d["down"])
 
 
 def _spline(xs, ys, x, slope0, slope1):

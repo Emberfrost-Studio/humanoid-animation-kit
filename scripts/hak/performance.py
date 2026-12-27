@@ -89,7 +89,7 @@ class Performance:
         ahead, bend, out, into = (np.broadcast_to(np.asarray(v, float), n) for v in (ahead, bend, out, into))
         face = np.array([ry(w) for w in gauss(self.hips[:, 0], .12)])
         go = lambda v: np.einsum("nij,nj->ni", face, v)
-        top = self.spot("chest", self.rig.pivot[f"upperarm_{s}"])
+        top = np.array([p.at[f"upperarm_{s}"] for p in self.poses]) if self.shrug.any() else self.spot("chest", self.rig.pivot[f"upperarm_{s}"])
         E = top + self.rig.upper * norm(go(np.column_stack([g * np.sin(rad(out)), -np.cos(rad(ahead)), np.sin(rad(ahead))])))
         F = go(np.column_stack([-g * np.sin(rad(into)), -np.cos(rad(into)) * np.cos(rad(ahead + bend)), np.cos(rad(into)) * np.sin(rad(ahead + bend))]))
         look = np.array([-g * .93, -.05, -.36] if palm is None else [-g * np.cos(rad(palm)), 0, -np.sin(rad(palm))])
@@ -106,6 +106,9 @@ class Performance:
 
     def arms(self, arms, **how):
         """Solves the given arms; the ones left out keep hanging still. Returns flow.solve's report."""
+        for s, a in arms.items():
+            if self.shrug.any() and not len(a.collar):
+                a.collar = self.shrug[:, :2] if s == "l" else self.shrug[:, 2:]
         off = solve(self.poses, arms, self.t, **how)
         self.holds = {s: a.bar for s, a in arms.items()}
         self.pair = how.get("both")

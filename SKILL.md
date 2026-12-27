@@ -72,7 +72,7 @@ blender -b --factory-startup out/clip.blend --python scripts/blender/render.py -
 4. **Loose goals all the time, exact goals for an instant.**
 5. **When an arm cannot do it, move the body** or the target. Do not loosen the limits.
 6. **Solve over the whole clip**, never frame by frame.
-7. **Free arms swing from the shoulder; feet run near one line.**
+7. **Free arms swing from the shoulder; ankles pass 13-16 cm apart, and chest and head move with every step.**
 8. Numbers find impossible things, eyes find ugly ones. Use both, numbers first.
 9. For two people write the active one and derive the other from him.
 10. **Change only what was named**, and compare with the version that was liked.

@@ -1,6 +1,6 @@
 """A walk that loops, from footsteps. Every number a director will ask about is an option.
 
-    python walk.py rig.json out/walk.npz [--beat .60] [--stride 60] [--width 5] [--swing 1] [--out 16] [--mood calm|brisk|heavy]
+    python walk.py rig.json out/walk.npz [--beat .60] [--stride 60] [--width 6.5] [--swing 1] [--out 16] [--mood calm|brisk|heavy]
 
 beat: seconds a step (.52 brisk, .60 easy, .72 slow). stride: cm between two footfalls, in kit space (52 slow, 60 easy, 70 brisk). swing: how much of the arms' swing to keep.
 out: degrees the arms stand off the sides (16 passes slim trousers with 3 cm of air, more for skirts and hip plates)."""
@@ -17,7 +17,7 @@ from hak.gait import Step, Walk                                # noqa: E402
 from hak.performance import Performance                        # noqa: E402
 
 ap = argparse.ArgumentParser()
-ap.add_argument("rig"), ap.add_argument("out"), ap.add_argument("--beat", type=float), ap.add_argument("--stride", type=float), ap.add_argument("--width", type=float, default=5.), ap.add_argument("--swing", type=float), ap.add_argument("--out", type=float, default=16.3, dest="out_deg"), ap.add_argument("--mood", default="calm", choices=("calm", "brisk", "heavy"))
+ap.add_argument("rig"), ap.add_argument("out"), ap.add_argument("--beat", type=float), ap.add_argument("--stride", type=float), ap.add_argument("--width", type=float, default=6.5), ap.add_argument("--swing", type=float), ap.add_argument("--out", type=float, default=16.3, dest="out_deg"), ap.add_argument("--mood", default="calm", choices=("calm", "brisk", "heavy"))
 ap.add_argument("--fps", type=int, default=30)
 args = ap.parse_args()
 # low, high: the hips' height as the heel has landed and as the legs pass. ahead: the weight before the hips (further back with a longer stride, or the body drops onto every step)
@@ -34,8 +34,10 @@ feet = Walk(rig, steps, t, double=.12 * cycle)
 lead = lambda late=0.: loop_key(t - late, cycle, .05, (0, 1), (beat, -1))
 over = lambda late=0.: loop_key(t - late, cycle, .05, (.35 * beat, 1), (1.35 * beat, -1))          # 1 = the weight is over the left foot
 hips = np.column_stack([-6 * lead(), 0 * t + lean, 2.6 * over(.02)])
-chest = np.column_stack([3.6 * lead(.04) * swing ** .5, 0 * t + lean - 1 + .8 * loop_key(t, beat, .05, (.15 * beat, 1), (.65 * beat, -1)), -1.4 * over(.06)])
-head = np.column_stack([.6 * lead(.08), 0 * t + 1.5, -.5 * over(.1)])
+nod = lambda late=0.: loop_key(t - late, beat, .05, (.25 * beat, -1), (.75 * beat, 1))              # he comes upright after the landing and gives forward before the next
+# a head that stands still looks dead: it goes with the chest, a few frames later and less far
+chest = np.column_stack([3.6 * lead(.04) * swing ** .5, lean - 1 + 1.5 * nod(), -1.9 * over(.06)])
+head = np.column_stack([2.2 * lead(.12), 1.5 + 1.1 * nod(.06), -1.2 * over(.12)])
 height = feet.ride(low, high)                                  # so high that the standing leg is nearly straight as the other passes it: lower, and he sneaks
 p = Performance(rig, t, feet, hips, height, chest, head, ahead=ahead)
 

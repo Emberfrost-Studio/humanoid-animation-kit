@@ -529,6 +529,27 @@ def gait(c):
     return {n_: (his, USUAL[n_]) for n_, his in (("thigh ahead", thigh), ("knee bent", thigh - shin), ("ankle, toes up", J["ankle", "l"]["ankle, toes up"][k]))}
 
 
+def alive(c):
+    """[(what, value, least, unit)] for a walk that travels: how far apart the ankles pass each other, and whether chest, head and shoulders live. A walk with perfect legs under a still upper body looks dead, and feet on one
+    line look like a rope walk. Chest and head that never turn at all are pinned from outside (a game's aim rig): then the shoulders and the rise and fall are all there is, and they are judged instead."""
+    c = c.repeated(2) if c.loop else c
+    P, two = c.place, lambda v: float(np.ptp(v))
+    go = norm((P("pelvis")[-1] - P("pelvis")[0]) * [1, 0, 1])
+    side = np.cross([0, 1., 0], go)
+    apart = P("foot_l") - P("foot_r")
+    ahead, pelvis = apart @ go, float(np.median(np.linalg.norm(P("thigh_l") - P("thigh_r"), axis=1)))
+    passing = np.flatnonzero(np.sign(ahead[1:]) != np.sign(ahead[:-1]))
+    out = [("ankles apart as they pass", float(np.abs(apart @ side)[passing].min()), .62 * pelvis, "cm")] if len(passing) else []
+    turns = {}
+    for b in ("chest", "head"):
+        r = np.stack([side, [0, 1., 0], go]) @ c.axes(b)
+        turns[b] = [two(np.degrees(v)) for v in (np.unwrap(np.arctan2(r[:, 0, 2], r[:, 2, 2])), np.arcsin(np.clip(-r[:, 1, 2], -1, 1)), np.arctan2(r[:, 1, 0], r[:, 1, 1]))]
+    if max(turns["chest"] + turns["head"]) < .1:
+        both = (P("upperarm_l") + P("upperarm_r"))[:, 1] / 2 - P("chest")[:, 1]
+        return out + [("chest and head are pinned; both shoulders dip", two(both), .5, "cm"), ("chest and head are pinned; he rises and falls", two(P("head")[:, 1]), 1.5, "cm")]
+    return out + [("chest turns", turns["chest"][0], 5, "deg"), ("chest nods and leans", float(np.hypot(*turns["chest"][1:])), 3.5, "deg"), ("head turns, nods and leans", float(np.linalg.norm(turns["head"])), 3.5, "deg")]
+
+
 def walk(c):
     """What people judge a walk by: step length and width, the knee as the heel lands, elbow and upper arm range, bob and sway."""
     J, out = joints(c), {}

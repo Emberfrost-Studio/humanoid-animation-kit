@@ -53,6 +53,7 @@ class Arm:
     wrist: float = 1.                               # how much further than a real wrist it may bend and the forearm roll. A game blow with two fists on a haft may need 1.2-1.4; people see it above that
     out: float = 15.                                # how firmly the elbow keeps to its own side (0 to 130 degrees about the line from shoulder to wrist). 0: only the joints' limits count, and it will fold in before the chest
     begin: tuple = ()                               # (elbow, wrist, hand's axes) rows: the whole arm as you expect it. The solver begins there instead of hanging; behind the shoulder or over the head it otherwise finds a wrong twist. search.follow() fills it
+    collar: tuple = ()                              # (up, forward) rows, degrees: what the collar bone does by itself, a shoulder that sinks and goes ahead in a walk. Performance fills it from its shrug
     collar_speed: float = 200                       # degrees a second. Busy shoulders are the first thing people see
 
 
@@ -222,7 +223,7 @@ def solve(poses, arms, t, both=None, more=(), rate=60, stages=((5, 30), (10, 20)
     solid += [(joint(f"thigh_{s}"), joint(f"calf_{s}"), 8.5 * girth) for s in "lr"] + [(joint(f"calf_{s}"), joint(f"foot_{s}"), 6. * girth) for s in "lr"]
     solid += [(place(a), place(b), r) for a, b, r in more]
     G = {s: dict(spots=[(g.what, place(g.where), root(row(g.much)) / 3) for g in a.spots], ways=[(g.what if isinstance(g.what, str) else _pick(norm(np.array(g.what, float)), pick), norm(place(g.where)), root(row(g.much) / .03046)) for g in a.ways],
-                 elbow=[(place(g.where), root(row(g.much)) / 3) for g in a.elbow], calm=root(row(a.calm)) / .349, free=root(row(a.free)), still=root(row(a.still) * smooth)) for s, a in arms.items()}
+                 elbow=[(place(g.where), root(row(g.much)) / 3) for g in a.elbow], calm=root(row(a.calm)) / .349, free=root(row(a.free)), still=root(row(a.still) * smooth), collar=np.broadcast_to(np.asarray(a.collar, float), (N, 2))[pick] if len(a.collar) else np.zeros((n, 2))) for s, a in arms.items()}
     if both:
         main, other, slide, hold = both[0], both[1], row(both[2]), row(both[3])
         edges = [_pick(norm(np.array(arms[s].edge, float)), pick) for s in (main, other)] if len(arms[main].edge) and len(arms[other].edge) else []
@@ -245,7 +246,8 @@ def solve(poses, arms, t, both=None, more=(), rate=60, stages=((5, 30), (10, 20)
             r += list(((k["E"] - where) * much[:, None]).T)
         u = k["own"][..., 0]                                                       # the collar bone rises a third of the arm's lift over 30 degrees, and comes ahead a little as the arm reaches
         lifted, reach = np.degrees(np.arccos(np.clip(-u[:, 1], -.9999, .9999))), relu(u[:, 2]) + .6 * relu(-u[:, 0] * side[s].g)
-        r += [math.sqrt(a.follow) / 4 * (np.degrees(th[:, 8]) - np.clip((lifted - 30) / 3, 0, 18)), math.sqrt(a.follow) / 4 * (np.degrees(th[:, 9]) - 10 * reach)]
+        firm, (up, ahead) = 2. if len(a.collar) else math.sqrt(a.follow) / 4, w["collar"].T
+        r += [firm * (np.degrees(th[:, 8]) - up - np.clip((lifted - 30) / 3, 0, 18)), firm * (np.degrees(th[:, 9]) - ahead - (0 if len(a.collar) else 10 * reach))]
         r.append(math.sqrt(a.out) * 2 * _open(k["A"], k["E"], k["W"], side[s].C[..., 0] * side[s].g, side[s].g))
         limb = np.stack([k["E"], (k["E"] + k["W"]) / 2, k["W"]], 1)
         for p, q, thick in solid[:3] + solid[7:]:

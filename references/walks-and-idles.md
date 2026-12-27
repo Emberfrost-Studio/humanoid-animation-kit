@@ -1,6 +1,6 @@
 # Walks, runs, turns, idles
 
-Examples: `examples/walk/walk.py` (calm, brisk, heavy), `examples/run/run.py`. Lengths are for a leg of 80.6 cm.
+Examples: `examples/walk/stride.py` (a steady walk at any pace), `examples/walk/walk.py` (from footsteps: calm, brisk, heavy, stops), `examples/run/run.py`. Lengths are for a leg of 80.6 cm.
 
 ## Walk
 | | Calm | Brisk | Heavy |
@@ -12,15 +12,31 @@ Examples: `examples/walk/walk.py` (calm, brisk, heavy), `examples/run/run.py`. L
 
 - **Free arms hang and swing from the shoulder**, each with the opposite foot, a little after it (.05 s). Elbow about 10-17 deg at the back, 24-40 at the front. Arms bowed out, held behind, or bent and still are rejected every time.
 - **The hand passes beside the thigh, never in front of it**: at least 3 cm of air on slim trousers. Measure it on the real meshes with `scripts/blender/touch.py`, also in the bulkiest clothes: 16 deg at the shoulder is enough for trousers, a robe or hip plates need about 22 (`walk.py --out 22`). Slant the whole arm out rather than only the elbow, and turn the palm about 18 deg to the back: at 0 one looks into his palms from the front.
-- **Feet near one line**: 5-6 cm out from the middle each. From 17 cm between the feet it waddles; 27-33 only for a huge armoured body.
+- **Feet close, not on one line**: ankles 13-16 cm apart as they pass (6.5-8 out from the middle each), about three quarters of the distance between the hip joints. At 11.5 a director said "too close together". What waddles is not the width but hips that swing out over each foot: keep them within 2-3 cm. 27-33 apart only for a huge armoured body.
 - The foot arrives still moving a little (5 cm/s ahead and 6 down, over the roll onto the sole, which has begun by then; at 25 and 15 the knee jerks at every heel), heel first, flat after .17 s. The heel is up well before the other foot lands (about 25 deg as it lands).
 - **He pushes off: the rear foot is pitched 55-65 deg as its toes leave the floor**, and still hangs toes-down as it swings past the other leg. At 35 he only picks his feet up, as if out of mud, while every joint is within its limits. `check.py --walk` prints it.
 - Hips are lowest .1 s after the heel lands and highest as the legs pass. Knee never straighter than 8 deg, or it snaps. **But the standing leg must come near straight as the other passes: 13-20 deg.** At 32-36 everything else can be right and he still sneaks; raise the hips (`ride(low, high)`) before you touch anything else. Rear knee as the other heel lands: 11 in life, up to 30 here. More than that: hips too low or too far back (`low`, `high`, `ahead` in the example).
-- Hips yaw about 4 deg with the legs, drop 2.6 on the free side; the chest turns against them, 3-4 deg; the head stays calm.
+- Hips yaw about 4 deg with the legs, drop 2.6 on the free side; the chest turns against them, 4-5 deg each way.
+- **Chest and head live, also in a calm walk.** Over a step people turn the chest 9-13 deg, lean it 4-9 to the sides and nod it 4-7; half of that is enough, less than a third looks dead ("head and upper body are completely still"). The chest is upright just after the landing, gives forward before the next, and sinks toward the standing foot. The head follows a few frames later, about half as far. Calm is not a gain by itself.
 - Mood is a dose of the same walk: swing, lean, bob, beat. A grim man takes about a third of a brisk man's swing.
 - Tired: .57-.65 s a step, 56 and 60 cm (left and right differ a little), chest 17 deg forward, head 27, arms two thirds of the calm swing, feet 2 cm off the floor, `ride(73.9, 79.9)`, `ahead` -1.5.
 - First and last step: the standing leg pushes off, the other leg catches. Without this the hips sink over one leg and the knee bends to 60.
 - Loops: whole number of frames a step, solved with two cycles before and after and cut from the middle.
+
+## A steady walk, and anything quicker than a stroll: `gait.Stride`
+**Write the joints, not the foot.** The same quick walk was made twice. First the foot's path was planned and the knee had to follow: "legs are going wild". Then hip, knee and foot got their own curves, and the foot's path followed: "much better, significant improvement", at the same speed and beat (hip 811 deg/s before, 345 after). Planted feet stay planted either way.
+- `gait.striding(pace)` gives the manner: about ten marks a leg (lands, takes the weight, stands, swings through, reaches). Pace is in leg lengths a second. Change a mark to change the character.
+- **The marks must agree with the planted foot.** Where they say another angle than the standing leg has as it leaves and lands, the swing is bent to fit, and that looks different on every body. `Stride.miss` gives the gap in degrees (under 8 at a quick pace, under 15 in a stroll), `Stride.hoist` the cm the foot had to be lifted clear as it swings through (long feet need up to 3; over that, bend the knee more or turn the toes up). Try a new manner on two bodies.
+- The foot settles on its sole. Rolling straight from heel to toe changes the point it turns on in one frame, and the knee jolts.
+
+- Tune toward the ordinary ranges, never toward one person's walk: a default may not lie closer to any single recorded walk than recorded people lie to each other. A copy of one man is his walk, not a walk. Few marks a leg help: thirty can copy, ten can only describe.
+- Weight goes from leg to leg over a moment even when no moment has both feet down (a quick game walk). Decided in a single frame, one step rides 3 cm lower than the next and nobody sees why it limps.
+
+**Good legs are not a good walk.** Lay the whole body over the clip it shall replace, ten places in a step. What was still missing after the legs were right:
+- shoulders: about 7 deg of turn and tilt. Many games hold the chest still for aiming; then it must come from the collar bones (`Performance(shrug=...)`): each shoulder goes ahead with its arm and sinks as its own foot takes the weight;
+- arms that pass behind the body (upper arm 20-24 deg back in a quick walk) nearly straight, about 10 deg at the elbow, and bend to 50 in front;
+- weight: hips fall about 6 cm at 2.5 m/s, lowest a tenth of the step after the foot lands. At 4 he floats;
+- shoulders that hang (`--hang`): from a rig's rest pose they sit high and pulled back, and he looks stiff. Both dip about 1.5 cm as he lands.
 
 ## Sideways, backward, crouched: not solved here
 The kit walks and runs **forward**. One set of sixteen ways (forward, sideways, back, diagonal, standing and crouched) was made with it, passed every check there was, and was thrown out whole: "legs are going wild". The clips are kept in `tests/rejected_walks` so that the checker goes on catching them.
@@ -63,7 +79,7 @@ Down: .8 s a step, on the ball with the toes 20 deg down, heel follows in .25 s;
 ## Mistakes that cost rounds
 | You see | It was | Do |
 |---|---|---|
-| stiff | elbows held at 45-86, feet wide | swing from the shoulder, 10-12 cm between the feet |
+| stiff | elbows held at 45-86, feet wide | swing from the shoulder, 13-16 cm between the ankles |
 | too cheerful | a real brisk swing on a grim man | a third of the swing |
 | glides | ground speed is not the clip's | use the printed speed |
 | tiptoes | the foot lands with no speed | ARRIVE and LAND in `gait.py` |
