@@ -1,0 +1,113 @@
+{
+ "root": "Root",
+ "pelvis": "Hips",
+ "spine": [
+  "Waist",
+  "Ribs",
+  "UpperChest"
+ ],
+ "neck": [
+  "NeckLow"
+ ],
+ "head": "Skull",
+ "clavicle": {
+  "l": "LeftCollar",
+  "r": "RightCollar"
+ },
+ "upperarm": {
+  "l": "LeftArm",
+  "r": "RightArm"
+ },
+ "forearm": {
+  "l": "LeftForearm",
+  "r": "RightForearm"
+ },
+ "hand": {
+  "l": "LeftHand",
+  "r": "RightHand"
+ },
+ "thigh": {
+  "l": "LeftThigh",
+  "r": "RightThigh"
+ },
+ "calf": {
+  "l": "LeftShin",
+  "r": "RightShin"
+ },
+ "foot": {
+  "l": "LeftFoot",
+  "r": "RightFoot"
+ },
+ "toe": {
+  "l": "LeftToes",
+  "r": "RightToes"
+ },
+ "thumb": {
+  "l": [
+   "LeftThumb1",
+   "LeftThumb2",
+   "LeftThumb3"
+  ],
+  "r": [
+   "RightThumb1",
+   "RightThumb2",
+   "RightThumb3"
+  ]
+ },
+ "index": {
+  "l": [
+   "LeftIndex1",
+   "LeftIndex2",
+   "LeftIndex3"
+  ],
+  "r": [
+   "RightIndex1",
+   "RightIndex2",
+   "RightIndex3"
+  ]
+ },
+ "middle": {
+  "l": [
+   "LeftMiddle1",
+   "LeftMiddle2",
+   "LeftMiddle3"
+  ],
+  "r": [
+   "RightMiddle1",
+   "RightMiddle2",
+   "RightMiddle3"
+  ]
+ },
+ "ring": {
+  "l": [
+   "LeftRing1",
+   "LeftRing2",
+   "LeftRing3"
+  ],
+  "r": [
+   "RightRing1",
+   "RightRing2",
+   "RightRing3"
+  ]
+ },
+ "pinky": {
+  "l": [
+   "LeftPinky1",
+   "LeftPinky2",
+   "LeftPinky3"
+  ],
+  "r": [
+   "RightPinky1",
+   "RightPinky2",
+   "RightPinky3"
+  ]
+ },
+ "forearm_twist": {
+  "l": [],
+  "r": []
+ },
+ "upperarm_twist": {
+  "l": [],
+  "r": []
+ }
+}

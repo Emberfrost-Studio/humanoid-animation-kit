@@ -1,0 +1,252 @@
+"""Numbers for a finished clip (clip.Clip). They find what the eye misses in stills: joints no body has, pops, sliding feet, dead stops, arms that never rest.
+A clip that passes can still look bad; a clip that fails always does. tools/check.py prints them."""
+import numpy as np
+
+from .arms import LIMITS as ARM
+from .arms import angles as arm_angles
+from .arms import around, dot, flat, norm, swing
+
+# joint, way: (without strain, at all), degrees
+LIMITS = ARM | {"neck, turned": (62, 82), "neck, down": (45, 62), "neck, up": (45, 68), "neck, tilted": (30, 45), "back, turned": (38, 55), "back, bent": (65, 90), "back, arched": (22, 38), "back, tilted": (22, 38),
+                "hip, bent": (105, 128), "hip, back": (22, 38), "hip, apart": (38, 55), "hip, across": (22, 36), "hip, rolled": (38, 58), "knee, bent": (135, 152), "ankle, toes up": (26, 42), "ankle, toes down": (50, 66)}
+SPEED = {"wrist": 1500, "forearm": 1500, "elbow": 1300, "upper arm": 1300, "neck": 800, "back": 500, "hip": 900, "knee": 1200, "ankle": 1100}      # degrees a second against the parent
+
+
+def joints(c):
+    """{(joint, side): {way: degrees, a frame each}}."""
+    out = {}
+
+    def tilt(name, low, high, down, up):
+        q = np.einsum("nji,njk->nik", c.axes(low), c.axes(high))
+        yaw, pitch, roll = np.degrees(np.arctan2(q[:, 0, 2], q[:, 2, 2])), np.degrees(np.arcsin(np.clip(-q[:, 1, 2], -1, 1))), np.degrees(np.arctan2(q[:, 1, 0], q[:, 1, 1]))
+        out[name, ""] = {f"{name}, turned": abs(yaw), f"{name}, {down}": pitch, f"{name}, {up}": -pitch, f"{name}, tilted": abs(roll)}
+    tilt("neck", "chest", "head", "down", "up")
+    tilt("back", "pelvis", "chest", "bent", "arched")
+    inside = lambda b, v: np.einsum("nji,nj->ni", c.axes(b), v)
+    for s, g in (("l", 1), ("r", -1)):
+        H = c.own(s)
+        ways = arm_angles(s, c.axes("chest"), c.place(f"upperarm_{s}"), c.place(f"forearm_{s}"), c.place(f"hand_{s}"), H[..., 0], H[..., 1], H[..., 2])
+        ways["wrist, toward its back"] = ways["wrist, toward its back"] - 22 * (c.place(f"hand_{s}")[:, 1] < 9)      # a palm that carries the body on the floor is pushed farther back
+        for way, v in ways.items():
+            out.setdefault((way.split(",")[0], s), {})[way] = v
+        a, e, w = (c.place(f"{n}_{s}") for n in ("thigh", "calf", "foot"))
+        u, f = norm(e - a), norm(w - e)
+        cu, d, bend = inside("pelvis", u), inside("pelvis", f), np.degrees(np.arccos(np.clip(dot(u, f), -1, 1)))
+        fore, side = np.degrees(np.arctan2(cu[:, 2], -cu[:, 1])), np.degrees(np.arcsin(np.clip(cu[:, 0] * g, -1, 1)))
+        roll = np.where(bend > 25, around(cu, flat(swing(cu, np.array([0, 0, -1.])), cu), flat(d, cu)) * g, 0)
+        out["hip", s] = {"hip, bent": fore, "hip, back": -fore, "hip, apart": side, "hip, across": -side, "hip, rolled": abs(roll)}
+        out["knee", s] = {"knee, bent": bend}
+        toe = c.axes(f"foot_{s}")[..., 1]                       # the way the foot points
+        lift = 90 - np.degrees(np.arccos(np.clip(dot(toe, -f), -1, 1)))
+        out["ankle", s] = {"ankle, toes up": lift, "ankle, toes down": -lift}
+    return out
+
+
+def turn_speeds(c):
+    """{(joint, side): degrees a second against its parent}."""
+    chain, out = {("neck", ""): ("chest", "head"), ("back", ""): ("pelvis", "chest")}, {}
+    for s in "lr":
+        chain |= {("wrist", s): (f"forearm_{s}", f"hand_{s}"), ("elbow", s): (f"upperarm_{s}", f"forearm_{s}"), ("upper arm", s): ("chest", f"upperarm_{s}"), ("hip", s): ("pelvis", f"thigh_{s}"), ("knee", s): (f"thigh_{s}", f"calf_{s}"), ("ankle", s): (f"calf_{s}", f"foot_{s}")}
+    for name, (a, b) in chain.items():
+        q = np.einsum("nji,njk->nik", c.axes(a), c.axes(b))
+        step = np.einsum("nji,njk->nik", q[:-1], q[1:])
+        out[name] = np.degrees(np.arccos(np.clip((np.trace(step, axis1=1, axis2=2) - 1) / 2, -1, 1))) * c.fps
+    return out
+
+
+def spans(mask, fps, gap=3):
+    on = np.flatnonzero(mask)
+    return [f"{r[0] / fps:.2f}-{r[-1] / fps:.2f}" for r in np.split(on, np.flatnonzero(np.diff(on) > gap) + 1)] if len(on) else []
+
+
+def joint_report(c, hit=None, every=False):
+    """[(hard?, text)]. hit: (from, to) seconds in which something throws him about; his joints may be whipped faster then."""
+    over = 3                                                       # a strike may pass a limit by this much for a moment; more is hard
+    calm = np.ones(len(c), bool) if hit is None else (c.t < hit[0]) | (c.t > hit[1])
+    rows = []
+    for (_, s), ways in joints(c).items():
+        for way, v in ways.items():
+            easy, most = LIMITS[way]
+            v = np.where(calm, v, -180)
+            i = int(np.argmax(v))
+            if v[i] > easy or every:
+                rows.append((v[i] > most + over, v[i] - most, f"{way:<36}{dict(l='left', r='right').get(s, ''):<6}{v[i]:4.0f} deg at {c.t[i]:5.2f} s  (easy to {easy}, at most {most})  {', '.join(spans(v > (most if v[i] > most else easy), c.fps)[:6])}"))
+    for (joint, s), v in turn_speeds(c).items():
+        v = np.where(calm[1:] & calm[:-1], v, 0)
+        i, most = int(np.argmax(v)), SPEED[joint]
+        if v[i] > most or every:
+            rows.append((v[i] > most, (v[i] - most) / 20, f"{joint + ', speed':<36}{dict(l='left', r='right').get(s, ''):<6}{v[i]:4.0f} deg/s at {c.t[i]:5.2f} s  (at most {most})"))
+    return [(h, x) for h, _, x in sorted(rows, key=lambda r: (not r[0], -r[1]))]
+
+
+def tips(c):
+    """The points whose motion people watch: {name: (frame, 3)}; a held weapon's far end with them."""
+    out = {n: c.place(b) for n, b in (("head", "head"), ("hips", "pelvis"), ("left hand", "hand_l"), ("right hand", "hand_r"), ("left foot", "foot_l"), ("right foot", "foot_r"))}
+    for n, p in c.props.items():
+        out[n + (" tip" if p["kind"] in ("sword", "axe", "mace", "staff") else "")] = p["at"] + (p["R"][:, :, 1] * p["size"][0] if p["kind"] in ("sword", "axe", "mace", "staff") else 0)
+    return out
+
+
+def motion(c):
+    """{name: dict(fastest cm a frame, when, jump: the largest change of that between two frames, when)} at the clip's rate."""
+    out = {}
+    for n, x in tips(c).items():
+        if c.loop:
+            go = x[-1] - x[0]
+            x = np.vstack([x, x[1:4] + go])
+        v = np.diff(x, axis=0)
+        speed, a = np.linalg.norm(v, axis=1), np.linalg.norm(np.diff(v, axis=0), axis=1)
+        i, j = int(np.argmax(speed)), int(np.argmax(a)) if len(a) else 0
+        out[n] = dict(fastest=float(speed[i]), when=i / c.fps, metres=float(speed[i] * c.fps / 100), jump=float(a[j]) if len(a) else 0., jumps_at=(j + 1) / c.fps)
+    return out
+
+
+def pops(c, hit=None, ratio=6, least=1.0):
+    """Single frames where a point changes speed far more than it does around them: [(name, second, cm)]. A hit is allowed one; anything else is a mistake."""
+    out = []
+    for n, x in tips(c).items():
+        a = np.linalg.norm(np.diff(x, 2, axis=0), axis=1)
+        for i in range(len(a)):
+            if hit and hit[0] <= (i + 1) / c.fps <= hit[1]:
+                continue
+            near = np.r_[a[max(0, i - 4):max(0, i - 1)], a[i + 2:i + 5]]
+            if a[i] > least and len(near) and a[i] > ratio * max(np.median(a), 1e-3) and a[i] > 3 * max(near.mean(), .05):
+                out.append((n, (i + 1) / c.fps, float(a[i])))
+    return out
+
+
+def feet(c, rig=None, hit=None):
+    """{foot: dict(slide: cm a planted foot creeps in one stand, sink: cm the sole goes under the floor, held: seconds planted)}. rig: for the sole's shape. hit: (from, to), a time in which he is thrown about and his feet may be dragged."""
+    out = {}
+    for s in "lr":
+        foot, toe, A, B = c.place(f"foot_{s}"), c.place(f"toe_{s}"), c.axes(f"foot_{s}"), c.axes(f"toe_{s}")
+        down = c.down.get(s)
+        if down is None:
+            down = toe[:, 1] < np.percentile(toe[:, 1], 10) + .6
+        slide, at = 0., 0.
+        on = np.flatnonzero(down)
+        for r in np.split(on, np.flatnonzero(np.diff(on) > 1) + 1) if len(on) else []:
+            # a rolling foot turns about its toes or its heel; the ball is the point that may not move while both sole ends are down
+            flat_ = [i for i in r if abs(A[i][1, 1]) < .06 and not (hit and hit[0] <= i / c.fps <= hit[1])]
+            if len(flat_) > 1:
+                far = np.linalg.norm((toe[flat_] - toe[flat_[0]])[:, [0, 2]], axis=1).max()
+                if far > slide:
+                    slide, at = float(far), flat_[0] / c.fps
+        sink = 0.
+        if rig is not None:
+            ends = [foot + A[..., 1] * rig.heel[2] - A[..., 0] * rig.sole, toe - B[..., 0] * (rig.sole + rig.ball[1]), toe + B[..., 1] * rig.toe_length - B[..., 0] * (rig.sole + rig.ball[1])]
+            sink = float(max(0, -min(e[:, 1].min() for e in ends)))
+        out[s] = dict(slide=slide, at=at, sink=sink, planted=float(np.mean(down)))
+    return out
+
+
+def rest_share(c, slow=.5):
+    """{hand: share of the clip its speed against the chest is under `slow` m/s}. A fighter's weapon hand rests about 45 % of a fight; the one that looked "crazy" rested 6 %."""
+    out = {}
+    for s in "lr":
+        x = np.einsum("nji,nj->ni", c.axes("chest"), c.place(f"hand_{s}") - c.place("chest"))
+        v = np.linalg.norm(np.diff(x, axis=0), axis=1) * c.fps / 100
+        out[s] = float((v < slow).mean())
+    return out
+
+
+def odd_elbows(c, inward=32, outward=45, seconds=.3, slow=.7):
+    """[(side, from, to, degrees)]: an arm that rests, or waits, with its elbow stuck out sideways or tucked in front of the breastbone. In a blow that may pass for a moment; held, it is the first thing people call broken."""
+    out, J = [], joints(c)
+    for s in "lr":
+        x = np.einsum("nji,nj->ni", c.axes("chest"), c.place(f"hand_{s}") - c.place("chest"))
+        calm = np.linalg.norm(np.gradient(x, axis=0), axis=1) * c.fps / 100 < slow
+        v = J["elbow", s]["elbow, turned out"]
+        for bad in (v > outward, v < -inward):
+            on = np.flatnonzero(bad & calm)
+            for r in np.split(on, np.flatnonzero(np.diff(on) > 2) + 1) if len(on) else []:
+                if (r[-1] - r[0]) / c.fps >= seconds:
+                    out.append((s, r[0] / c.fps, r[-1] / c.fps, float(v[r][np.argmax(abs(v[r]))])))
+    return out
+
+
+def open_hands(c, rig, near=2.5, seconds=.3):
+    """[(side, prop, from, to)]: a handle lies in the fist's place and the fingers are not closed round it. In a whole-body picture nobody sees it; close up everybody does."""
+    out = []
+    for n, p in c.props.items():
+        if p["kind"] not in ("sword", "axe", "mace", "staff"):
+            continue
+        length, back = p["size"][:2]
+        for s in "lr":
+            tip = c.fingers.get(f"middle_2_{s}")
+            d = c.place(f"hand_{s}") + c.own(s) @ rig.hand[s].fist - p["at"]
+            up = dot(d, p["R"][:, :, 1])
+            on = (np.linalg.norm(d - p["R"][:, :, 1] * up[:, None], axis=1) < near) & (up > -back) & (up < (11 if p["kind"] == "sword" else length - 20))
+            bad = np.flatnonzero(on & (True if tip is None else tip[:, 0] > -.2))      # a closed finger's middle bone points back to the wrist
+            for r in np.split(bad, np.flatnonzero(np.diff(bad) > 2) + 1) if len(bad) else []:
+                if (r[-1] - r[0]) / c.fps >= seconds:
+                    out.append((s, n, r[0] / c.fps, r[-1] / c.fps))
+    return out
+
+
+def blows(c):
+    """For every event whose name begins with "hit": how the blow is built. [(name, {what: number})]. Good blows (measured on ones people liked): the weapon's peak is 5-7 times the wind-up's
+    speed; hand, chest and weapon are fastest within 2-3 frames of the hit; the weapon keeps at least a third of its speed just after it and turns 60 degrees or more past it."""
+    out, x, J = [], tips(c), joints(c)
+    weapon = next((n for n in x if n.endswith(" tip")), None)
+    speed = lambda p: np.linalg.norm(np.gradient(p, axis=0), axis=1) * c.fps / 100
+    hand = next((dict(l="left hand", r="right hand").get(p["hand"]) for p in c.props.values() if p["hand"]), None) or max(("left hand", "right hand"), key=lambda n: speed(x[n]).max())
+    q = np.einsum("nji,njk->nik", c.axes("chest")[:-1], c.axes("chest")[1:])
+    chest = np.append(np.degrees(np.arccos(np.clip((np.trace(q, axis1=1, axis2=2) - 1) / 2, -1, 1))) * c.fps, 0)
+    main = speed(x[weapon or hand])
+    for n, s in c.events.items():
+        if not n.startswith("hit"):
+            continue
+        i, near = round(s * c.fps), lambda v, a, b: (max(0, round((s - a) * c.fps)), min(len(c), round((s + b) * c.fps) + 1))
+        a, b = near(0, .15, .15)
+        w0, w1 = near(0, .55, -.15)
+        peak = lambda v: (a + int(np.argmax(v[a:b]))) / c.fps - s
+        row = {"speed at the hit, m/s": main[i], "peak, m/s": main[a:b].max(), "peak against wind-up": main[a:b].max() / max(np.median(main[w0:w1]), .05) if w1 > w0 else 0., "slowest before it (the hang), m/s": main[w0:a + 1].min(),
+               "weapon peaks, s after the hit": peak(main), "hand peaks": peak(speed(x[hand])), "chest peaks": peak(chest), "speed 0.05 s after it, m/s": main[min(len(c) - 1, i + round(.05 * c.fps))], "chest turns at, deg/s": chest[a:b].max()}
+        if weapon:
+            along = c.props[weapon[:-4]]["R"][:, :, 1]
+            e = min(len(c) - 1, i + round(.2 * c.fps))
+            row["weapon turns past it in 0.2 s, deg"] = float(np.degrees(np.arccos(np.clip(dot(along[i:e], along[i + 1:e + 1]), -1, 1))).sum())
+        s_ = "lr"[hand.startswith("right")]
+        for f, word in (("l", "left"), ("r", "right")):
+            row[f"{word} knee bent, deg"] = J["knee", f]["knee, bent"][i]
+        out.append((n, {**row, "arm's length at the hit, %": 100 * np.linalg.norm(c.place(f"hand_{s_}") - c.place(f"upperarm_{s_}"), axis=1)[i] / (np.linalg.norm(c.place(f"forearm_{s_}")[i] - c.place(f"upperarm_{s_}")[i]) + np.linalg.norm(c.place(f"hand_{s_}")[i] - c.place(f"forearm_{s_}")[i]))}))
+    return out
+
+
+def seam(c):
+    """How far a loop's last frame is from its first: (cm, without the level travel; degrees)."""
+    P, Z = c.at[0] - c.at[0, 0] * [1, 0, 1], c.at[-1] - c.at[-1, 0] * [1, 0, 1]
+    q = np.einsum("pji,pjk->pik", c.A[0], c.A[-1])
+    return float(np.linalg.norm(P - Z, axis=1).max()), float(np.degrees(np.arccos(np.clip((np.trace(q, axis1=1, axis2=2) - 1) / 2, -1, 1))).max())
+
+
+def walk(c):
+    """What people judge a walk by: step length and width, the knee as the heel lands, elbow and upper arm range, bob and sway."""
+    J, out = joints(c), {}
+    face = c.axes("pelvis")[..., 2]
+    ahead = norm((c.place("pelvis")[-1] - c.place("pelvis")[0]) * [1, 0, 1]) if np.linalg.norm((c.place("pelvis")[-1] - c.place("pelvis")[0])[[0, 2]]) > 5 else norm(face.mean(0) * [1, 0, 1])
+    side = np.cross([0, 1., 0], ahead)
+    apart = c.place("foot_l") - c.place("foot_r")
+    out["step length, cm"] = float(np.abs(apart @ ahead).max())
+    both = c.down["l"] & c.down["r"] if len(c.down) == 2 else np.abs(apart @ ahead) > .9 * np.abs(apart @ ahead).max()
+    out["feet apart sideways, cm"] = float(np.abs((apart @ side)[both]).mean()) if both.any() else 0.
+    for s, n in (("l", "left"), ("r", "right")):
+        u = norm(c.place(f"forearm_{s}") - c.place(f"upperarm_{s}"))
+        swing_ = np.degrees(np.arctan2(u @ ahead, -u[:, 1]))
+        e, k = J["elbow", s]["elbow, bent"], J["knee", s]["knee, bent"]
+        out[f"{n} upper arm swings, deg"] = (float(swing_.min()), float(swing_.max()))
+        out[f"{n} elbow, deg"] = (float(e.min()), float(e.max()))
+        out[f"{n} knee, deg"] = (float(k.min()), float(k.max()))
+    between = apart @ ahead
+    for s, n, g in (("l", "left", 1), ("r", "right", -1)):          # as the other foot swings past this one: a leg that stays bent here is a sneak, not a walk
+        k, near = J["knee", s]["knee, bent"], np.abs(between) < 6
+        near &= c.down.get(s, near) & ~c.down.get("r" if s == "l" else "l", ~near)
+        if near.any():
+            out[f"{n} knee as the other passes, deg"] = float(k[near].min())
+    if c.loop:                                                      # arm against the opposite leg, by the slowest wave of each
+        wave = lambda b, a: np.angle(np.fft.rfft((lambda u: np.arctan2(u @ ahead, -u[:, 1]))(norm(c.place(b) - c.place(a)))[:-1])[1])
+        late = np.degrees(wave("calf_l", "thigh_l") - wave("forearm_r", "upperarm_r"))
+        out["right arm behind the left leg, % of a cycle"] = float((late + 180) % 360 - 180) / 3.6
+    out["hips rise and fall, cm"], out["hips sway, cm"] = float(np.ptp(c.place("pelvis")[:, 1])), float(np.ptp(c.place("pelvis") @ side))
+    return out

@@ -1,0 +1,56 @@
+# Walks, runs, turns, idles
+
+Examples: `examples/walk/walk.py` (calm, brisk, heavy), `examples/run/run.py`. Lengths are for a leg of 80.6 cm.
+
+## Walk
+| | Calm | Brisk | Heavy |
+|---|---|---|---|
+| seconds a step | .60-.65 | .50 | .72 |
+| step length, cm | 50-60 | 60-65 | 52-58 |
+| arm swing, whole range | 20-25 deg | 35-40 | 15-20 |
+| hips up and down, cm | 3-4 | 4-5 | 4-5.5 |
+
+- **Free arms hang and swing from the shoulder**, each with the opposite foot, a little after it (.05 s). Elbow about 10-17 deg at the back, 24-40 at the front. Arms bowed out, held behind, or bent and still are rejected every time.
+- **Feet near one line**: 5-6 cm out from the middle each. From 17 cm between the feet it waddles; 27-33 only for a huge armoured body.
+- The foot arrives still moving a little (25 cm/s ahead, 15 down), heel first, flat after .17 s. The heel is up well before the other foot lands. Toe-off about 38 deg.
+- Hips are lowest .1 s after the heel lands and highest as the legs pass. Knee never straighter than 8 deg, or it snaps. **But the standing leg must come near straight as the other passes: 13-20 deg.** At 32-36 everything else can be right and he still sneaks; raise the hips (`ride(low, high)`) before you touch anything else. Rear knee as the other heel lands: about 30.
+- Hips yaw about 4 deg with the legs, drop 2.6 on the free side; the chest turns against them, 3-4 deg; the head stays calm.
+- Mood is a dose of the same walk: swing, lean, bob, beat. A grim man takes about a third of a brisk man's swing.
+- Tired: .57-.65 s a step, 56 and 60 cm (left and right differ a little), chest 17 deg forward, head 27, arms two thirds of the calm swing, feet 2 cm off the floor, `ride(73.9, 79.9)`, `ahead` -1.5.
+- Walking backward: toes first, feet almost on one line, 60% of the speed. Sideways: small steps, feet do not cross.
+- First and last step: the standing leg pushes off, the other leg catches. Without this the hips sink over one leg and the knee bends to 60.
+- Loops: whole number of frames a step, solved with two cycles before and after and cut from the middle.
+
+## Run
+420 cm/s, .33 s a step, foot down .19 s (**always less than a step**: the rest is flight). Landing 25 cm ahead of the hip, 4.5 cm out. Thigh 16 deg behind to 53 ahead, knee folds to 110, foot pitched 56 at toe-off. Elbows stay bent about 85 and pump. **The arms go with the thigh, not with the footfall**: the thigh is farthest ahead .08 s before its foot lands, and the opposite fist with it. Timed to the footfall they are a quarter of a cycle late, and the run looks drunk without anyone being able to say why. Lean 9-20. For a crowd make several different runs and shift them; no two in step.
+
+## Speed in the game
+**Speed = step length / step time.** `bake.py` and the examples print it for the rig. Move the character at that speed, or change the clip's playback rate with the ground speed. A mismatch slides perfect feet, and is the first thing to check when feet slide only in the engine. Feed blend trees the direction at full length and express speed by playback rate: half-strength directions blend the idle into the walk and slide.
+
+## Starts, stops, turns
+- **Plan the footsteps on the ground, then place them in the body's space.** Cross-fading an idle into a walk slides both feet.
+- Weight goes onto the standing leg first (about 4 cm), then the foot leaves.
+- 90 deg on the spot: two steps in 1 s; the foot on the turning side opens first. Head leads (26 deg at .23 s), chest follows (12 at .4 s), arms trail .1 s, hips dip 2-3 cm.
+- A stop at a sound: the swinging foot hangs, lands softly and open toward it; hips stop first, the chest creeps on and comes back; eyes at +.2 s, chest +.4 to 1 s, what he carries last.
+- He turns into a bend slightly before his feet do.
+- Joined clips must match in numbers: under .5 mm at the seam. The best way is to write one long take and cut it.
+
+## Stairs
+Down: .8 s a step, on the ball with the toes 20 deg down, heel follows in .25 s; the knee opens early over the next tread, **then** the hips lower the foot onto it. Reaching down with a bent knee looks like falling. Rear heel rises first; rear ankle folds 34 deg at most. `Walk` assumes a level floor; for stairs give each step its height by hand.
+
+## Idles
+- 6-8 s, 2-3 breaths, one shift of weight. Hips 2 cm sideways, 6 mm up and down, chest 2 deg a breath, in quicker than out (about 42:50). Add one look and a slow drift on every channel.
+- Elbows bent 24 deg, not hanging straight and not held.
+- Rare variants (a look over the shoulder, a stretch) start and end on the idle's first frame.
+- Frozen is the worst fault: nothing should ever have exactly zero speed for more than a frame or two.
+
+## Mistakes that cost rounds
+| You see | It was | Do |
+|---|---|---|
+| stiff | elbows held at 45-86, feet wide | swing from the shoulder, 10-12 cm between the feet |
+| too cheerful | a real brisk swing on a grim man | a third of the swing |
+| glides | ground speed is not the clip's | use the printed speed |
+| tiptoes | the foot lands with no speed | ARRIVE and LAND in `gait.py` |
+| skates (run) | height as a sine | free fall between pushes (`Run`) |
+| shaking chest at the start | first steps faster than the gait's own beat | plan steps, cap the cadence |
+| jumps to the loop's start | cycle not a whole number of frames | round the beat |

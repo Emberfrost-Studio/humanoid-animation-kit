@@ -1,0 +1,66 @@
+# Checking a clip
+
+Cheapest first: numbers (a second), sheets (seconds), moving pictures, the engine. **A clip that fails the numbers is not shown to anyone. A clip that passes them is not good yet.**
+
+## 1. Numbers
+`python scripts/tools/check.py clip.npz --rig rig.json [--walk] [--hit a-b] [--partner other.npz]`
+
+| It prints | Must be | If not |
+|---|---|---|
+| `!!` joint beyond a real body | none | move the body or the goal, not the limit. One or two frames up to 3 deg over in a strike are let through |
+| `~` with strain | short, and only in fast moves | an idle or hold should have none at wrist and forearm |
+| elbow turned in or out | not `!!`; "held in an odd place": none for a free arm | give that arm an `elbow` goal, or move the hand: a hand far across the belly drags the elbow in front of the chest. Two hands on a haft may be out 45-65 |
+| open hands on a handle | none (fails) | `p.fingers(side, (0, "grip", 0))`; close .15 s before it takes hold |
+| pops | none, or explained: an impact, a foot swung in a brisk walk (up to 4.5 cm) | a key too many, a straight arm, a foot that lifts too fast |
+| foot creeps | under .3 cm (fails at 1) | plant edges, swivel about the wrong point |
+| under the floor | under .5 cm (fails at 1) | |
+| hit: peak against wind-up | 5-7 | timing-and-weight.md |
+| hit: hand, chest, weapon peaks | within .05 s of the hit, .1 for a slow overhead | |
+| hit: speed .05 s after | a third of the peak or more, unless it bites into something | moving goal |
+| hit: knees bent | rear knee under 60 in a cut, 35 in a thrust | hips further forward (`ahead` smaller), rear foot further back |
+| "To explain or to mend first" | every item has a reason you can name | `passed` alone only means that nothing is impossible |
+| hit: arm's length | 90-98.5% | step or chest |
+| hands under .5 m/s | 40% or more for a heavy fighter, less for a flurry | more rest |
+| loop | under .3 cm and 1 deg | margins of two cycles, whole frames |
+| walk: feet apart | 8-14 cm | `--width` |
+| walk: knee as the other passes | under 20 deg, brisk under 27 | hips too low |
+| walk, run: arm behind the opposite leg | within 10% of a cycle | time the arms to the thigh, not to the footfall |
+| his own limbs | clear; fails when one is 6 cm inside another | move the hands or the hips, not the elbow |
+
+Joint limits in degrees, "without strain / at all":
+
+| | | | |
+|---|---|---|---|
+| wrist to palm 22/60 | wrist back 32/65 | wrist to thumb 12/24 | wrist to little finger 18/38 |
+| forearm turned 75/95 | elbow bent 135/150 | upper arm behind 30/55 | upper arm across 28/48 |
+| upper arm rolled out 65/95 | rolled in 75/100 | neck turned 62/82 | neck down 45/62, up 45/68 |
+| neck tilted 30/45 | back turned 38/55 | back bent 65/90, arched 22/38 | back tilted 22/38 |
+| hip bent 105/128 | hip back 22/38 | hip apart 38/55, across 22/36 | hip rolled 38/58 |
+| knee 135/152 | ankle toes up 26/42 | ankle toes down 50/66 | elbow turned in 36/60, out 78/112 |
+
+People obey them. Monsters may break them, on purpose.
+
+**Elbow turned in or out** is how far the elbow is swung about the line from shoulder to wrist, away from hanging below and a little outside. Each joint of an arm can be within its limits and the arm still look broken: a guard with the elbow up in front of the breastbone (127 deg in) had passed every other number and one reviewer, who had looked at the sword.
+
+These checks see one frame or one joint. **They do not see weight and calm over seconds.** A frantic arm, a floating blow and a mace parried like a feather all passed.
+
+## 2. Sheets
+`blender -b --factory-startup baked.blend --python scripts/blender/render.py -- pics --rig rig.json --views front,side,three_quarter,back_quarter,top --every 2`
+- **At least four sides**, always the same ones; feet, hands (`hand_r`) and `eyes` where they matter. Left limbs blue, right orange.
+- Every second or third frame of the whole clip; **every frame** of contacts, landings and fast turns, enlarged (`--size 500 --start --end`).
+- `--trail` draws a dot a frame for hands, head and the weapon's end (green), camera standing still: gaps that jump are pops, piles are dead stops, corners are corners.
+- The floor's lines are 25 cm and 1 m apart: a planted foot may not move against them. Use `--still` for that.
+- **One limb at a time**: go through the sheet once for each arm and leg, the idle arm first. The eye goes to the weapon, and faults sit in the limb nobody animated. Hands close up: open fingers on a haft do not show at a distance.
+- Name what you see per frame before you judge: "frame 34: left knee folds in". Agents that judge a whole sheet at once call everything fine.
+
+## 3. Moving
+`--gif` or `--mp4`. Sheets show poses and arcs; only motion shows rhythm. If you cannot watch video, read the speeds: `check.py` and every-frame sheets together replace most of it. Send people a GIF of every finished clip without being asked, in plain grey: they judge motion better without light and detail.
+
+## 4. In its place
+The engine's animator, the game's camera, the thickest armour, the other body. This finds what nothing before it can: wrong playback rate, a layer that blends, a weapon of another size.
+
+## Test the tests
+Once per project put a 3 cm foot slide, a 25 deg head pop and a 3 cm sink into a good clip and see that all three are reported. Known blind spots: only a level floor; clothes and armour are not measured; the hands of a partner clip are capsules, not fingers.
+
+## Order when something is wrong
+Feet and hips, then trunk, then arms, then fingers. Fixing a wrist on a body that will still move is work done twice.

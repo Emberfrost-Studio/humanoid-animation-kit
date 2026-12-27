@@ -1,0 +1,110 @@
+"""Prints everything hak/checks.py can say about clips, and fails (exit code 1) when something is beyond a real body.
+
+    python check.py clip.npz [more.npz] [--rig rig.json] [--walk] [--hit .55-.70] [--every] [--partner other.npz]
+Any Python 3.10+ with numpy; Blender brings one: <blender>/<version>/python/bin/python. --hit: a time in which he is thrown about; joints may be whipped faster then.
+--partner: a second person in the same space: how near the two bodies come (under 0 they are inside each other)."""
+import argparse
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from hak import checks                                         # noqa: E402
+from hak.body import Rig                                       # noqa: E402
+from hak.clip import Clip                                      # noqa: E402
+
+THICK = {"thigh": 7.5, "calf": 5., "upperarm": 4.5, "forearm": 3.8}
+
+
+def capsules(c):
+    top = (c.place("upperarm_l") + c.place("upperarm_r")) / 2
+    out = {"trunk": (c.place("pelvis"), top, 11.), "head": (c.place("head"), c.place("head") + c.axes("head")[..., 1] * 12, 9.)}
+    for a, b in (("thigh", "calf"), ("calf", "foot"), ("upperarm", "forearm"), ("forearm", "hand")):
+        for s in "lr":
+            out[f"{a}_{s}"] = (c.place(f"{a}_{s}"), c.place(f"{b}_{s}"), THICK[a])
+    return out
+
+
+def gap(a, b):
+    """The distance of two capsules, a frame each."""
+    u = np.linspace(0, 1, 9)[None, :, None]
+    p, q = a[0][:, None] * (1 - u) + a[1][:, None] * u, b[0][:, None] * (1 - u) + b[1][:, None] * u
+    return np.linalg.norm(p[:, :, None] - q[:, None], axis=-1).min((1, 2)) - a[2] - b[2]
+
+
+def own_limbs(c):
+    """[(cm, limb, limb, second)]: where his own arms pass through his own legs, belly or each other. Only parts that do not touch at a joint; a hand laid on a thigh may be 2 cm in."""
+    P, out = capsules(c), []
+    pairs = [(f"{a}_{s}", b) for a in ("forearm",) for s in "lr" for b in ("trunk", "head", "thigh_l", "thigh_r", "calf_l", "calf_r")] + [("forearm_l", "forearm_r"), ("calf_l", "calf_r"), ("upperarm_l", "forearm_r"), ("upperarm_r", "forearm_l")]
+    for a, b in pairs:
+        g = gap(P[a], P[b])
+        i = int(np.argmin(g))
+        out.append((float(g[i]), a, b, i / c.fps))
+    return sorted(out)
+
+
+def main():
+    ap = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter, description=__doc__)
+    ap.add_argument("clips", nargs="+"), ap.add_argument("--rig"), ap.add_argument("--walk", action="store_true"), ap.add_argument("--hit"), ap.add_argument("--every", action="store_true"), ap.add_argument("--partner")
+    args = ap.parse_args()
+    rig, bad, explain = Rig(args.rig) if args.rig else None, 0, []
+    for path in args.clips:
+        c = Clip.load(path)
+        hit = tuple(float(x) for x in args.hit.split("-")) if args.hit else None
+        rows = checks.joint_report(c, hit, args.every)
+        hard = sum(h for h, _ in rows)
+        bad += hard
+        print(f"\n{path}: {len(c)} frames at {c.fps}, {(len(c) - 1) / c.fps:.2f} s, events {c.events or 'none'}")
+        print(f"  joints: {hard or 'nothing'} beyond a real body, {len(rows) - hard} only with strain")
+        for h, x in rows:
+            print(("   !! " if h else "    ~ ") + x)
+        print("  the fastest points (cm a frame) and their hardest change of speed between two frames:")
+        for n, m in checks.motion(c).items():
+            print(f"    {n:<14}{m['fastest']:6.1f} at {m['when']:.2f} s ({m['metres']:.1f} m/s)   change {m['jump']:5.1f} at {m['jumps_at']:.2f} s")
+        pops = checks.pops(c, hit)
+        print("  pops: " + (", ".join(f"{n} {t:.2f} s ({v:.1f} cm)" for n, t, v in pops) or "none"))
+        explain += [f"{len(pops)} pops"] if pops else []
+        odd = checks.odd_elbows(c)
+        print("  elbows held in an odd place: " + (", ".join(f"{dict(l='left', r='right')[s]} {'out' if v > 0 else 'in'} {abs(v):.0f} deg {a:.2f}-{b:.2f} s" for s, a, b, v in odd) or "none"))
+        explain += [f"{len(odd)} times an elbow held in an odd place"] if odd else []
+        if rig:
+            loose = checks.open_hands(c, rig)
+            print("  open hands on a handle: " + (", ".join(f"{dict(l='left', r='right')[s]} on the {n} {a:.2f}-{b:.2f} s" for s, n, a, b in loose) or "none"))
+            bad += len(loose)
+        for s, f in checks.feet(c, rig, hit).items():
+            print(f"  {dict(l='left', r='right')[s]} foot: planted {f['planted']:.0%} of the time, creeps {f['slide']:.2f} cm while flat" + (f", goes {f['sink']:.2f} cm under the floor" if rig else ""))
+            bad += f["slide"] > 1 or f["sink"] > 1
+        for n, row in checks.blows(c):
+            if row["peak against wind-up"] < 4 or max(abs(row[k]) for k in ("weapon peaks, s after the hit", "hand peaks", "chest peaks")) > .11:
+                explain.append(f"{n}: weak wind-up, or a peak far from the hit")
+            print(f"  {n}: " + ", ".join(f"{k} {v:.2f}" if abs(v) < 1 else f"{k} {v:.1f}" for k, v in row.items()))
+        r = checks.rest_share(c)
+        print(f"  hands slower than .5 m/s against the chest: left {r['l']:.0%}, right {r['r']:.0%} of the time")
+        if c.loop:
+            cm, deg = checks.seam(c)
+            print(f"  loop: the last frame is {cm:.2f} cm and {deg:.2f} degrees from the first")
+            bad += cm > .3 or deg > 1
+        else:
+            cm, deg = checks.seam(c)
+            print(f"  last pose against the first: {cm:.1f} cm, {deg:.0f} degrees at the worst joint (a clip that goes back to its guard: under 2 cm)")
+            still = np.linalg.norm(c.at[-1] - c.at[-2], axis=-1).max() * c.fps if len(c) > 1 else 0
+            if still > 60:
+                explain.append(f"something still moves at {still / 100:.1f} m/s on the last frame")
+        if args.walk:
+            for n, v in checks.walk(c).items():
+                print(f"    {n:<48}" + (f"{v[0]:.0f} to {v[1]:.0f}" if isinstance(v, tuple) else f"{v:.1f}"))
+        deep = [x for x in own_limbs(c) if x[0] < -2.5]
+        print("  his own limbs: " + (", ".join(f"{a} {-d:.1f} cm inside {b} at {t:.2f} s" for d, a, b, t in deep[:6]) or "clear of each other"))
+        bad += sum(d < -6 for d, *_ in deep)
+        if args.partner:
+            o = Clip.load(args.partner)
+            n = min(len(c), len(o))
+            A, B = capsules(c), capsules(o)
+            near = sorted(((g := gap(tuple(x[:n] if hasattr(x, "__len__") else x for x in a), tuple(x[:n] if hasattr(x, "__len__") else x for x in b)))[(i := int(np.argmin(g)))], na, nb, i / c.fps) for na, a in A.items() for nb, b in B.items())
+            print("  nearest to the partner: " + ", ".join(f"{a} - {b} {d:.1f} cm at {t:.2f} s" for d, a, b, t in near[:6]))
+    print(f"\n{'FAILED: ' + str(int(bad)) + ' hard findings' if bad else 'passed: now look at it from several sides'}" + (". To explain or to mend first: " + "; ".join(explain) if explain else ""))
+    sys.exit(bool(bad))
+
+
+main()

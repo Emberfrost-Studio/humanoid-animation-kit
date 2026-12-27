@@ -1,0 +1,87 @@
+"""Runs the whole kit on the plain test humanoid: makes it, reads it, writes every example, checks, bakes, exports, imports again, dresses, films. About four minutes.
+
+    python tests/self_test.py --blender "/path/to/blender" [--out test_out] [--only walk,combo]
+
+Any Python will start it; the numbers are done by Blender's own Python, which brings numpy."""
+import argparse
+import glob
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--blender", default=os.environ.get("BLENDER") or shutil.which("blender")), ap.add_argument("--out", default="test_out"), ap.add_argument("--only")
+args = ap.parse_args()
+if not args.blender:
+    sys.exit("where is Blender? --blender /path/to/blender")
+kit = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+home = os.path.dirname(os.path.realpath(args.blender))
+inside = glob.glob(os.path.join(home, "*", "python", "bin", "python*")) + glob.glob(os.path.join(home, "..", "Resources", "*", "python", "bin", "python*"))
+python = next((p for p in sorted(inside, key=len) if os.path.basename(p).startswith("python")), sys.executable)
+out = os.path.abspath(args.out)
+os.makedirs(out, exist_ok=True)
+o = lambda *p: os.path.join(out, *p)
+script = lambda *p: os.path.join(kit, *p)
+failed, done = [], 0
+
+
+def run(name, *cmd):
+    global done
+    began = time.time()
+    r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=out)
+    text, bad = r.stdout + r.stderr, r.returncode != 0
+    print(f"{'FAILED' if bad else 'ok':7}{name:34}{time.time() - began:5.1f} s")
+    if bad:
+        failed.append(name)
+        print("\n".join("        " + x for x in text.strip().splitlines()[-14:]))
+    done += 1
+    return not bad
+
+
+def blender(name, file, *rest, on=None):
+    return run(name, args.blender, "-b", "--factory-startup", *([on] if on else []), "--python-exit-code", "1", "--python", script("scripts", "blender", file), "--", *rest)
+
+
+wanted = lambda n: not args.only or n in args.only.split(",")
+box, rig = o("box.blend"), o("box.json")
+map_ = script("rigs", "box_human.map.json")
+blender("test humanoid", "make_test_humanoid.py", box)
+blender("read its rig", "read_rig.py", box, rig, "--map", map_)
+run("a bad elbow is seen", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); from numpy import array as a; from hak.arms import elbow_side as e; assert e(a([-18., -14, 16]), a([-2., -30, 26])) < -60 and e(a([21., -12, 12]), a([-3., -10, 18])) > 45 and abs(e(a([4., -27, 3]), a([1., -48, 16]))) < 20")
+CLIPS = {"punch": ("first_clip/punch.py", []), "walk": ("walk/walk.py", ["--walk"]), "run": ("run/run.py", []), "combo": ("sword_combo/sword_combo.py", []), "thrust": ("cut_thrust/cut_thrust.py", []), "heavy": ("two_handed/heavy_blow.py", [])}
+for n, (path, more) in CLIPS.items():
+    if wanted(n) and run(f"write {n}", python, script("examples", *path.split("/")), rig, o(f"{n}.npz")):
+        run(f"check {n}", python, script("scripts", "tools", "check.py"), o(f"{n}.npz"), "--rig", rig, *more)
+        blender(f"bake and export {n}", "bake.py", "--out", o(f"{n}.blend"), "--fbx", o(f"{n}.fbx"), "--glb", o(f"{n}.glb"), "--actor", f"{box},{rig},{o(n + '.npz')}")
+        for kind in ("fbx", "glb"):
+            blender(f"import {n}.{kind} again", "check_export.py", o(f"{n}.{kind}"), "--rig", rig)
+if wanted("combo"):
+    blender("grip", "grip_check.py", out, "--rig", rig, "--prop", "sword", "--hand", "r", "--frame", "40", on=o("combo.blend"))
+    blender("pictures", "render.py", out, "--rig", rig, "--name", "combo", "--views", "side,front,hand_r,feet,eyes", "--every", "10", "--size", "200", on=o("combo.blend"))
+if wanted("throw"):
+    run("a body dropped 1 m", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak import body, ragdoll; ragdoll.self_test(body.Rig({rig!r}))")
+if wanted("throw") and run("write throw", python, script("examples", "throw", "throw.py"), rig, rig, o("throw_attacker.npz"), o("throw_victim.npz")):
+    run("check attacker", python, script("scripts", "tools", "check.py"), o("throw_attacker.npz"), "--rig", rig, "--partner", o("throw_victim.npz"))
+    run("check victim", python, script("scripts", "tools", "check.py"), o("throw_victim.npz"), "--rig", rig, "--hit", ".6-4.2")
+if wanted("duel") and run("write duel", python, script("examples", "duel", "duel.py"), rig, script("examples", "duel", "axe_fighter.npz"), o("swordsman.npz")):
+    run("check swordsman", python, script("scripts", "tools", "check.py"), o("swordsman.npz"), "--rig", rig, "--hit", "3.8-5.2", "--partner", script("examples", "duel", "axe_fighter.npz"))
+if wanted("film"):
+    for f in sorted(glob.glob(script("examples", "film", "*.npz"))):
+        run("check " + os.path.basename(f)[:-4], python, script("scripts", "tools", "check.py"), f, "--rig", rig)
+if wanted("skirt") and os.path.exists(o("walk.npz")):
+    blender("humanoid in a skirt", "make_test_humanoid.py", o("skirt.blend"), "--skirt")
+    blender("read its rig", "read_rig.py", o("skirt.blend"), o("skirt.json"), "--map", map_)
+    blender("bake", "bake.py", "--out", o("skirt_walk.blend"), "--actor", f"{o('skirt.blend')},{o('skirt.json')},{o('walk.npz')}")
+    blender("cloth", "cloth.py", script("rigs", "box_human_skirt.cloth.json"), "--out", o("skirt_dressed.blend"), "--rig", o("skirt.json"), "--laps", "2", on=o("skirt_walk.blend"))
+if wanted("tpose") and os.path.exists(o("combo.npz")):                          # a clip written on one body, played on another: 1.6 m tall, arms out in the rest pose
+    blender("small humanoid in a T-pose", "make_test_humanoid.py", o("small.blend"), "--tpose", "--height", "1.6")
+    blender("read its rig", "read_rig.py", o("small.blend"), o("small.json"), "--map", map_)
+    blender("the combo on the small one", "bake.py", "--out", o("small_combo.blend"), "--actor", f"{o('small.blend')},{o('small.json')},{o('combo.npz')}")
+if wanted("scene") and all(os.path.exists(o(f"{n}.npz")) for n in ("walk", "throw_attacker", "throw_victim")):
+    shots = open(script("examples", "scene", "shots.json")).read().replace('"out/', '"')
+    open(o("shots.json"), "w").write(shots)
+    blender("grey scene", "stage.py", o("shots.json"), "--out", o("scene"), "--every", "30", "--size", "320x180")
+print(f"\n{done - len(failed)} of {done} passed" + (f"; failed: {', '.join(failed)}" if failed else ""))
+sys.exit(1 if failed else 0)

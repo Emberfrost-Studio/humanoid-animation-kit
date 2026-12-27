@@ -1,0 +1,48 @@
+# Humanoid Animation Kit
+
+**Human motion written from scratch, by an AI agent or by you, for any humanoid rig, with measured checks for weight, joints and foot sliding.**
+
+Created for the game **Emberfrost**, a first-person fantasy arena and dungeon game, by Emberfrost Studio. The methods and tools here come from animating its characters and films.
+
+> **Work in progress.** This does not turn animation by an agent into a one-prompt job. The kit gives an agent a method, tools and checks, so it starts further along and catches many of its own mistakes. Good motion still takes rounds: look at the pictures, say what is wrong, change it, look again, with a person judging the result. The checks miss things, some examples are rougher than others, and scripts and file formats may still change.
+
+![combo](examples/sword_combo/sword_combo.gif)
+
+| two people | acting | a grey film |
+|---|---|---|
+| ![duel](examples/duel/duel.gif) | ![acting](examples/film/act_axe_to_shoulder.gif) | ![scene](examples/scene/scene.gif) |
+
+Most tools for agents pose bones or play somebody else's clips. This one starts from what a body does: which foot carries the weight, how the trunk turns, where the hand must be and when. A small numpy library finds balance, hips, knees and arms inside human joint limits; Blender puts it on your character, exports FBX or GLB and takes pictures from every side; a checker says what is wrong in degrees, centimetres and metres a second. With it come the working methods: 15 short pages of numbers, faults and remedies.
+
+## What it does
+- walks, runs, blows, combos, two-handed swings, grabs and throws with a simulated victim
+- seven finished performances from a film as clips: a walk-up, a charge, acting, one side of a duel ([examples](examples/README.md))
+- one clip on many rigs: other names, sizes, rest poses, T-pose or arms down
+- cloth on bone chains, grips measured against the hand's skin, grey films from a shot list
+- checks: joint limits and speeds, elbows in odd places, pops, sliding feet, floor, loop seam, build-up of a blow, distance between two people, exported file against the original
+
+## Start
+Needs [Blender](https://www.blender.org) (made and tested with 5.2 LTS on Windows). ffmpeg for GIF and MP4 out of film scenes and for reading reference video. Nothing to install.
+
+```
+python tests/self_test.py --blender "/path/to/blender"
+```
+makes a plain test humanoid, writes every example, checks, exports and films it. Then read [SKILL.md](SKILL.md).
+
+**With an agent:** give it this folder and say "read SKILL.md". For Claude Code, put the folder into `.claude/skills/humanoid-animation-kit`.
+
+## Folders
+| | |
+|---|---|
+| `SKILL.md` | entry: order of work, which page for which task, what must pass |
+| `references/` | the methods, by topic |
+| `scripts/hak/` | the library (numpy only) |
+| `scripts/tools/`, `scripts/blender/` | command line tools |
+| `scripts/unity/` | import settings for Unity, not run by the tests |
+| `examples/`, `rigs/`, `tests/` | clips with source and GIF, finished film performances, bone maps, self test |
+
+## Limits
+Human proportions and joints; level floor; no faces; no motion capture import. What was tested and what was not: [references/export-and-engines.md](references/export-and-engines.md), [NOT_INCLUDED.md](NOT_INCLUDED.md).
+
+## Licence
+[MIT](LICENSE), code, text and example motion. The scripts in `scripts/blender` use Blender's Python interface, which is GPL; MIT is compatible with it, and what you export is yours.

@@ -1,0 +1,41 @@
+# Hands, grips, held things
+
+## Wrists
+- Measure from the **straight** wrist, never from some idle: a borrowed idle used as "neutral" was itself bent 57 deg.
+- Comfortable: about 20 deg bend, forearm turned within 65-75. Real limits: 60 toward the palm, 65 toward the back, 24 to the thumb's side, 38 to the little finger's. Idles and holds stay in the comfortable part; a fast swing may touch the limit for a frame or two.
+- **The body leads, the weapon follows.** Placing the weapon first and letting the wrist take up the rest gave 98 deg wrists and axes without weight.
+- No wrist can hold: a blade pointing ahead with the fist at shoulder height; a blade along its own forearm; something upright with the hand *behind* the hip. Move the hand.
+- Keep the wrist at least 27 cm from its own shoulder, or the arm folds shut and the elbow is thrown about.
+- Share the palm's turn along the arm. The forearm takes the roll, the wrist only bends. With twist bones: one bone takes about 75% of the hand's roll (the baker does it).
+
+## A fist round a handle
+1. Say how the handle lies in the palm: `bar=(.36, .93, 0)` is 21 deg aslant toward the fingers, as people hold a sword; `(0, 1, 0)` is square.
+2. Start from `grip(side, wide)`. `wide` may be four numbers, index to little finger, because a slanted handle is not equally far from each.
+3. Bake, then `grip_check.py`. Fingers between -.4 and +.3 cm of the surface are a real grip; below -.6 the handle is inside. Correct the widths. Two rounds are normally enough.
+4. Look at the four close pictures. The thumb lies **across**, over the first two fingers or along the handle. A straight thumb, or one turned out only at its root, is the first thing people see.
+5. Do not move the weapon to fix a grip once its motion is approved. Change only fingers, thumb and the arm that does not carry it.
+
+Curl of a fist (knuckle, middle, tip joint): round a sword grip 55-68, 82-85, 48 deg; round a thin wire 68-78, 92-98, 50. The curl grows from index to little finger. Measure to the skin, not to a bone or a plane: a thumb 2 cm off passed a plane test. Gloves are thicker: check with the thickest pair, and leave 1 cm to glass.
+
+## Hands without a weapon
+- Give a hand .15-.25 s to open or close. Begin to open before it arrives. Never change in one frame.
+- Reaching: the forearm does it, the wrist stays nearly straight. Let the hand come to the thing, **then** close.
+- Fingers never move together; ripple them by 1-9 frames.
+- A free hand has a job in every pose: guard, balance, pointing the attention. A forgotten free hand hangs like a glove. In a one-handed blow it is thrown back as the weapon goes out.
+- Two hands that meet must press against a common plane, not pass each other.
+
+## Held things: times and places that worked
+| Thing | Numbers |
+|---|---|
+| drinking, 2.5 s | rim at the lips .65 s, empty 1.75, back 2.5; bottle tilts 86 to 126 deg with small returns between gulps; trunk leans 7 deg at most. Key the rim at the mouth and derive the hand |
+| throwing something small | wind-up .3 s (chest 24 deg round, 5 back), throw .55 s, let go .1 s into it, hand about 15 m/s and still going forward after it |
+| shield | up in .25 s; a blocked blow pushes it back 10 cm in 4 frames, recovered by .4 s. Roll a round shield until the knuckles line up with the forearm |
+| lantern | hangs on its own pivot about the wire and swings as a pendulum (about 1 Hz); no fixed grip stays plumb in both a low and a raised hold |
+| bow | bow arm 95-98% straight, wrist straight, drawing fist under the jaw, that elbow in line with the arrow. Drive the string from the arrow's nock, never key it. After the loose the bow fist jumps ahead, then rocks back |
+| bandage | a forearm cannot go round in a full circle: swing the palm down, side, up and back while the roll goes round; the other fist gives about 1 cm |
+| drawing a sword | trunk turned 30-36 deg toward the hip, scabbard tip back; hand on hilt to blade clear .4 s |
+| casting | pull back 24 cm with the chest, 37 cm forward with a 46 deg flick; fingers claw in, then snap open index first; the hand goes on down and away |
+| a heavy thing onto the shoulder | knees sink .4 s, heave .9 s, second hand lets go .6 s later. Then the haft must **lie** there: its line 7-8 cm above the shoulder joint, seen from the side and from behind, not at the height of the jaw. The elbow hangs at the ribs, the fist stays high in front of the breast; if the wrist still runs out, let the haft lie up to 20 deg aslant in the palm |
+
+## Solving a hard hand
+If the arm must reach a fixed place (a wall, another body, a second grip), there are two free turns left: the hand about the handle and the elbow about the shoulder-wrist line. Choose both **for the whole clip at once**, by dynamic programming over a grid (hand turns of 10 deg, elbow steps of 10-15) with a price on strain and on change per frame, then smooth lightly. Choosing the best angle in each frame alone gives flips of 26 deg. `hak/flow.py` does the equivalent with smooth curves.

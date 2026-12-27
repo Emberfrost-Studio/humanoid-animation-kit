@@ -1,0 +1,162 @@
+"""Puts one performance together: feet and weight (gait), hips, chest, head, then the arms (flow), fingers and props, and saves it as a clip.
+
+    t = clock(0, 3)
+    p = Performance(rig, t, Stand(rig, plants, share, t), hips, height, chest, head)
+    p.arms({"r": Arm(...), "l": p.hanging("l", ahead, bend)})
+    p.fingers("r", (0, "grip", 0))
+    p.held("sword", "r", length=95)
+    p.save("clips/slash.npz", fps=30, events={"hit": .62})
+
+The order matters: the feet and the trunk make the motion, the arms only carry it out. Look at the clip with the arms hanging first."""
+import numpy as np
+
+from . import hands
+from .arms import dot, norm
+from .body import Pose, about, frame, rx, ry, rz, turn
+from .clip import Clip
+from .curves import RATE, gauss
+from .flow import Arm, Goal, solve
+
+# share of the body's weight (de Leva 1996) and where each part's middle is
+LIMB = [("upperarm", "forearm", .45, .027), ("forearm", "hand", .55, .022), ("thigh", "calf", .42, .142), ("calf", "foot", .43, .043), ("foot", "toe", .4, .0145)]
+
+
+class Performance:
+    def __init__(self, rig, t, feet, hips, height, chest, head, ahead=2.5, shrug=None):
+        """hips, chest, head: (yaw, pitch, roll) in the world, a row a sample (curves.key makes them). height: of the hip joints, cm, a number or a row a sample
+        (standing upright: about rig.sole + 78; fighting stance: 66-72 over the sole). ahead: how far the centre of mass is in front of the hips:
+        the weight is where `feet` say, the hips that much behind it. -2 to 0 walking upright, 2-5 in a stance or bent forward, more for a deep bend. Too much and the rear leg is short, too little and he falls back.
+        A row a sample is allowed: smaller at the moment of a lunge drives the hips forward and straightens the rear knee."""
+        self.rig, self.t, self.feet, n = rig, t, feet, len(t)
+        wide = lambda v: np.broadcast_to(np.asarray(v, float), (n, 3))
+        self.hips, self.chest, self.head = wide(hips), wide(chest), wide(head)
+        self.height, self.ahead = np.broadcast_to(np.asarray(height, float), n), np.broadcast_to(np.asarray(ahead, float), n)
+        self.shrug = shrug if shrug is not None else np.zeros((n, 4))      # left up, left forward, right up, right forward
+        self.props, self.shift = {}, np.zeros((n, 2))
+        self._build()
+        for s in "lr":                                                     # until arms() is called they hang
+            self._loose(s)
+
+    def _build(self):
+        com = self.feet.com
+        self.feet.com = com + self.shift
+        self.short = self.feet.set_height(self.hips, self.height, self.ahead)
+        self.feet.com = com
+        self.poses = []
+        for i in range(len(self.t)):
+            p = Pose(self.rig)
+            p.place("pelvis", turn(*self.hips[i]), self.feet.pelvis[i])
+            for f, side in (("l", 1), ("r", -1)):
+                foot, cap = self.feet.foot_turn(f, i)
+                d = self.feet.foot[f]
+                around = (d["yaw"][i] - self.hips[i][0] + 180) % 360 - 180
+                p.leg(f, d["ankle"][i], foot, cap, ry(self.hips[i][0] + .7 * around + side * 3) @ np.array([0, 0, 1.]))        # the knee points where the foot points, mostly
+            s = self.shrug[i]
+            p.trunk(turn(*self.chest[i]), turn(*self.head[i]), (s[:2], s[2:]))
+            self.poses.append(p)
+
+    def _loose(self, s):
+        g = 1 if s == "l" else -1
+        for p, y in zip(self.poses, self.hips[:, 0]):
+            a = p.at[f"upperarm_{s}"]
+            wrist = a + ry(y) @ np.array([g * 6, -.985 * (self.rig.upper + self.rig.fore), 7.])
+            p.arm(s, wrist, ry(y) @ np.array([g * .3, 0, -1]), np.eye(3))
+            p.R[f"hand_{s}"] = self.rig.hand[s].turned(norm(wrist - a), ry(y) @ np.array([g * .1, 0, 1.]))
+
+    # ---- places on the body, for goals that go with it
+    def spot(self, part, rest_point):
+        """Where a rest-pose point fixed to a part is, a row a sample. part: "chest" for the top of the spine."""
+        part = self.rig.chest if part == "chest" else part
+        return np.array([p.at_point(part, rest_point) for p in self.poses])
+
+    def turned(self, part, v):
+        """A direction (or rows) in a part's axes (left, up, forward) as world rows."""
+        part = self.rig.chest if part == "chest" else part
+        return np.einsum("nij,nj->ni", np.array([p.R[part] for p in self.poses]), np.broadcast_to(np.asarray(v, float), (len(self.t), 3)))
+
+    def from_chest(self, v):
+        """Places given from the middle between the shoulders in the chest's axes (left, up, forward; cm) as world rows. The natural way to write a hand's path: it goes with the trunk."""
+        return self.spot("chest", self.rig.shoulders) + self.turned("chest", v)
+
+    def hanging(self, s, ahead, bend, out=7., calm=.4, much=1.4):
+        """An Arm that hangs and swings from the shoulder. ahead: how far the upper arm swings ahead of straight down; bend: the elbow, degrees, numbers or rows.
+        A calm walk: ahead -8 to 8, bend 18 to 27; a filmed brisk walk swings 15 to 40 at the elbow and looked too cheerful for most characters."""
+        g, n, rad = 1 if s == "l" else -1, len(self.t), np.radians
+        ahead, bend, out = (np.broadcast_to(np.asarray(v, float), n) for v in (ahead, bend, out))
+        into = 3 + .55 * (ahead + 10) - (out - 7)
+        face = np.array([ry(w) for w in gauss(self.hips[:, 0], .12)])
+        go = lambda v: np.einsum("nij,nj->ni", face, v)
+        top = self.spot("chest", self.rig.pivot[f"upperarm_{s}"])
+        E = top + self.rig.upper * norm(go(np.column_stack([g * np.sin(rad(out)), -np.cos(rad(ahead)), np.sin(rad(ahead))])))
+        F = go(np.column_stack([-g * np.sin(rad(into)), -np.cos(rad(into)) * np.cos(rad(ahead + bend)), np.cos(rad(into)) * np.sin(rad(ahead + bend))]))
+        palm = go(np.tile(norm(np.array([-g * .93, -.05, -.36])), (n, 1)))
+        return Arm(spots=[Goal((0, 0, 0), E + self.rig.fore * F, much)], ways=[Goal((0, 0, 1), palm, .3)], elbow=[Goal(None, E, .6 * much)], calm=calm, collar_speed=90)
+
+    def arms(self, arms, **how):
+        """Solves the given arms; the ones left out keep hanging still. Returns flow.solve's report."""
+        off = solve(self.poses, arms, self.t, **how)
+        self.solved = off["joints"]
+        return off
+
+    def balance(self, thing=None, share=0.):
+        """Moves the hips so that the real centre of mass of body and weapon stands over the feet: he leans away from what he holds out. thing: rows, where the weapon's own middle is;
+        share: its weight against the body's, a number or a row a sample (a 2.5 kg sword on 80 kg: .03; a man held up in front: .5-1, from when he is lifted). Call it after arms(), then call arms() again. Returns the largest miss before, cm."""
+        rig, P = self.rig, self.rig.pivot
+        solid = [("pelvis", P["pelvis"] + [0, 5, 1], .13), (rig.spine[0], (P[rig.spine[0]] + P[rig.chest]) / 2 + [0, 2, 1], .13), (rig.chest, (P[rig.chest] + rig.shoulders) / 2 + [0, 5, 2], .185), ("head", (P["head"] + rig.J["head_tip"]) / 2 + [0, 0, 1.5], .07)]
+        whole = sum(m for *_, m in solid) + 2 * sum(m for *_, m in LIMB)
+        mid = np.array([sum(p.at_point(b, q) * m for b, q, m in solid) + sum((p.at[f"{a}_{s}"] * (1 - k) + p.at[f"{b}_{s}"] * k) * m for a, b, k, m in LIMB for s in "lr") for p in self.poses]) / whole
+        if thing is not None:
+            share = np.broadcast_to(np.asarray(share, float), len(self.t))[:, None]
+            mid = (mid + thing * share) / (1 + share)
+        miss = self.feet.com - mid[:, [0, 2]]
+        self.shift = self.shift + gauss(miss, .10)
+        keep = [(dict(p.fingers), dict(p.slant)) for p in self.poses]
+        self._build()
+        for p, (f, s) in zip(self.poses, keep):
+            p.fingers, p.slant = f, s
+        for s in "lr":
+            self._loose(s)
+        return float(np.linalg.norm(miss, axis=1).max())
+
+    def fingers(self, s, *marks):
+        hands.fingers(self.poses, self.t, s, *marks)
+
+    def fist(self, s, bar=(0, 1, 0)):
+        """(the middle of the fist, the way a held bar points, the way the knuckles look), rows a sample."""
+        h, out = self.rig.hand[s], []
+        for p in self.poses:
+            H, a = p.own(s), np.radians(p.slant.get(s, 0))
+            L = np.array([[np.cos(a), np.sin(a), 0], [-np.sin(a), np.cos(a), 0], [0, 0, 1]])
+            b = norm(np.array(bar, float))
+            e = np.array([1., 0, 0])
+            out.append((p.at[f"hand_{s}"] + H @ h.fist, H @ L @ b, H @ L @ norm(e - b * dot(e, b))))
+        return tuple(np.array(x) for x in zip(*out))
+
+    def held(self, name, s, length=95, width=4.5, thick=1.2, back=18, bar=(0, 1, 0), slide=0., kind="sword", until=None):
+        """A weapon in hand s, from `back` cm behind the fist to `length` cm before it; its cutting edge looks where the knuckles look. Kit cm: real cm * rig.scale / 100; a 90 cm sword is about 77 before the fist and 13 behind. until: index after which it is no longer held."""
+        o, u, e = self.fist(s, bar)
+        slide = np.broadcast_to(np.asarray(slide, float), len(self.t))
+        R = np.stack([np.cross(u, e), u, e], -1)                           # its own axes: side, along, edge
+        self.props[name] = dict(at=o - u * slide[:, None], R=R, hand=s, kind=kind, size=[length, back, width, thick])
+        return self.props[name]["at"], R
+
+    def prop(self, name, at, R=None, kind="ball", size=(6,), hand=""):
+        """Anything else that moves: rows of places and rotations."""
+        n = len(self.t)
+        self.props[name] = dict(at=np.broadcast_to(at, (n, 3)), R=np.broadcast_to(np.eye(3) if R is None else R, (n, 3, 3)), hand=hand, kind=kind, size=list(size))
+
+    def clip(self, fps=30, start=None, end=None, events=None, loop=False, name="clip"):
+        a = 0 if start is None else int(round((start - self.t[0]) * RATE))
+        b = len(self.t) - 1 if end is None else int(round((end - self.t[0]) * RATE))
+        assert RATE % fps == 0, f"fps must divide {RATE}"
+        i = np.arange(a, b + 1, RATE // fps)
+        short = self.short[i]
+        if short.max() > 1.5:
+            print(f"  note: the legs are {short.max():.1f} cm too short for the hip height you asked for at {self.t[i[short.argmax()]]:.2f} s: lower `height` or shorten the step")
+        return Clip.of(self.rig, [self.poses[j] for j in i], fps, {n: {**p, "at": p["at"][i], "R": p["R"][i]} for n, p in self.props.items()},
+                       {k: v - self.t[a] for k, v in (events or {}).items()}, loop, name, {f: self.feet.foot[f]["down"][i] for f in "lr"})
+
+    def save(self, path, **kw):
+        c = self.clip(**kw)
+        c.save(path)
+        return c

@@ -1,0 +1,4 @@
+{"all": {"stiffness": 0.02, "tip": 0.004, "follow": 0.75, "damping": 0.25, "max_speed": 6, "pinned": 0, "tent": 0.7},
+ "chains": [{"root": "Skirt0_1", "push": [0, 0, 1]}, {"root": "Skirt1_1", "push": [0.3, 0, 1]}, {"root": "Skirt2_1", "push": [1, 0, 0]}, {"root": "Skirt3_1", "push": [0.3, 0, -1]},
+            {"root": "Skirt4_1", "push": [0, 0, -1]}, {"root": "Skirt5_1", "push": [-0.3, 0, -1]}, {"root": "Skirt6_1", "push": [-1, 0, 0]}, {"root": "Skirt7_1", "push": [-0.3, 0, 1]}],
+ "capsules": [["thigh_l", "calf_l", 0.17], ["calf_l", "foot_l", 0.15], ["thigh_r", "calf_r", 0.17], ["calf_r", "foot_r", 0.15]]}
