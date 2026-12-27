@@ -59,7 +59,7 @@ class Arm:
 
 def _basis(t, start, end, knots):
     """Cubic B-splines on evenly spaced knots, a row a time."""
-    x, last = (np.asarray(t) - start) * knots, max(int((end - start) * knots), 1)
+    x, last = (np.asarray(t) - start) * knots, max(int((end - start) * knots + 1e-6), 1)
     i = np.clip(x.astype(int), 0, last)
     u, B = x - i, np.zeros((len(x), last + 4))
     for k, w in enumerate(((1 - u) ** 3, 3 * u ** 3 - 6 * u ** 2 + 4, -3 * u ** 3 + 3 * u ** 2 + 3 * u + 1, u ** 3)):
@@ -205,9 +205,9 @@ def beyond(poses, arms, t, both=None, least=3., collar=4.):
     return out
 
 
-def solve(poses, arms, t, both=None, more=(), rate=60, stages=((5, 30), (10, 20), (22, 20)), smooth=1., clear=2.5, girth=1., start=None, say=True):
+def solve(poses, arms, t, both=None, more=(), rate=60, stages=((5, 30), (10, 20), (22, 20)), smooth=1., clear=2.5, girth=1., start=None, say=True, loop=0.):
     """Fills in the arms. more: ((a, b, thickness), ...), rows a sample: what else arms and weapon must not go through (a shield on the back, another person's trunk).
-    stages: (knots a second, rounds). girth: how thick the body is against an average one. start: the "joints" of an earlier solve of the same clip, to go on from.
+    stages: (knots a second, rounds). loop: seconds of a loop's cycle; the knots then repeat with it, and its end meets its start. girth: how thick the body is against an average one. start: the "joints" of an earlier solve of the same clip, to go on from.
     Returns {side: [how far off each spot is, cm, a row a sample], "joints": {side: rows}}."""
     N, hop, rig, relu, root = len(poses), max(1, round(RATE / rate)), poses[0].rig, lambda x: np.maximum(x, 0), lambda x: np.sqrt(np.maximum(x, 0))      # a weight like 1 - ease() can end at -1e-16
     pick = np.arange(0, N, hop)
@@ -365,6 +365,8 @@ def solve(poses, arms, t, both=None, more=(), rate=60, stages=((5, 30), (10, 20)
             print(f"  arms, {knots} knots a second: {cost / n:.3f}")
         return ctl, th
 
+    if loop:
+        stages = [(max(1, round(knots * loop)) / loop, rounds) for knots, rounds in stages]
     for knots, rounds in stages:
         ctl, ways = fit(knots, rounds, ways)
     full, off = _basis(t, ts[0], ts[-1], stages[-1][0]), {"joints": {}, "beyond": asked, "aside": []}

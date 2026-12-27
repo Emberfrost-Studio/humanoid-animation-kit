@@ -18,7 +18,7 @@ from hak.performance import Performance                        # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("rig"), ap.add_argument("out"), ap.add_argument("--beat", type=float), ap.add_argument("--stride", type=float), ap.add_argument("--width", type=float, default=6.5), ap.add_argument("--swing", type=float), ap.add_argument("--out", type=float, default=16.3, dest="out_deg"), ap.add_argument("--mood", default="calm", choices=("calm", "brisk", "heavy"))
-ap.add_argument("--fps", type=int, default=30)
+ap.add_argument("--fps", type=int, default=30), ap.add_argument("--loose", type=float, default=1.5), ap.add_argument("--uneven", type=float, default=.08)      # how loosely the hands hang (0: one stiff piece with the arm); how much more the right arm swings than the left
 args = ap.parse_args()
 # low, high: the hips' height as the heel has landed and as the legs pass. ahead: the weight before the hips (further back with a longer stride, or the body drops onto every step)
 beat, stride, swing, lean, low, high, ahead = dict(calm=(.60, 60, 1., 2., 78, 80, -6.8), brisk=(.5, 66, 1.7, 3., 77.5, 79.4, -9.8), heavy=(.72, 58, .8, 6., 77.4, 79.6, -5.2))[args.mood]
@@ -36,8 +36,8 @@ over = lambda late=0.: loop_key(t - late, cycle, .05, (.35 * beat, 1), (1.35 * b
 hips = np.column_stack([-6 * lead(), 0 * t + lean, 2.6 * over(.02)])
 nod = lambda late=0.: loop_key(t - late, beat, .05, (.25 * beat, -1), (.75 * beat, 1))              # he comes upright after the landing and gives forward before the next
 # a head that stands still looks dead: it goes with the chest, a few frames later and less far
-chest = np.column_stack([3.6 * lead(.04) * swing ** .5, lean - 1 + 1.5 * nod(), -1.9 * over(.06)])
-head = np.column_stack([2.2 * lead(.12), 1.5 + 1.1 * nod(.06), -1.2 * over(.12)])
+chest = np.column_stack([5 * lead(.04) * swing ** .5, lean - 1 + 2.8 * nod(), 0 * t])
+head = np.column_stack([3 * lead(.12), 1.5 + 1.9 * nod(.06), -.6 * over(.12)])
 height = feet.ride(low, high)                                  # so high that the standing leg is nearly straight as the other passes it: lower, and he sneaks
 p = Performance(rig, t, feet, hips, height, chest, head, ahead=ahead)
 
@@ -45,9 +45,9 @@ p = Performance(rig, t, feet, hips, height, chest, head, ahead=ahead)
 # The hand passes beside the thigh, not in front of it: the arm slants out all the way down, most as the leg comes through, and the palm looks at the thigh, a little to the back. Bulky clothes: --out 20, and measure with touch.py
 arm = {}
 for s, g in (("l", -1), ("r", 1)):
-    a = g * lead(.05)
-    arm[s] = p.hanging(s, -3 + 12 * swing * a, 17 + 7 * swing * loop_key(t - .10, cycle, .05, (0, g), (beat, -g)), out=args.out_deg, into=args.out_deg * -.73 + 3 * a + 9 * a ** 2, palm=18)
-p.arms(arm, rate=30, stages=((5, 30), (10, 20)))
+    a, own = g * lead(.05), 1 + g * args.uneven
+    arm[s] = p.hanging(s, -3 + 12 * swing * own * a, 17 - 25 * g * args.uneven + 7 * swing * own * loop_key(t - .10, cycle, .05, (0, g), (beat, -g)), out=args.out_deg, into=args.out_deg * -.73 + 3 * a + 9 * a ** 2, palm=30, loose=args.loose)
+p.arms(arm, rate=30, stages=((5, 30), (10, 20)), loop=cycle)
 for s in "lr":
     p.fingers(s, (0, "relaxed", 0))
 p.save(args.out, fps=args.fps, start=0, end=cycle, loop=True, name="walk", events={"left foot": 0., "right foot": beat})

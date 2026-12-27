@@ -550,6 +550,35 @@ def alive(c):
     return out + [("chest turns", turns["chest"][0], 5, "deg"), ("chest nods and leans", float(np.hypot(*turns["chest"][1:])), 3.5, "deg"), ("head turns, nods and leans", float(np.linalg.norm(turns["head"])), 3.5, "deg")]
 
 
+def loose(c):
+    """[(what, value, least, unit)] for the free arms of a walk: how far the hand turns against its forearm in the direction of the swing, as a share of the forearm's own swing (3-6 %: upper arm, forearm and hand are one stiff
+    piece), and how much the two elbows differ (exact mirrors look like a machine). Nothing for arms that hold something or hardly swing."""
+    c = c.repeated(2) if c.loop else c
+    go = norm((c.place("pelvis")[-1] - c.place("pelvis")[0]) * [1, 0, 1])
+    ahead = lambda v: np.degrees(np.unwrap(np.arctan2(v @ go, -v[:, 1])))
+    held, share, bent = "".join(p["hand"] for p in c.props.values()), [], []
+    for s in "lr":
+        fore = c.place(f"hand_{s}") - c.place(f"forearm_{s}")
+        swing = np.ptp(ahead(fore))
+        if s in held or swing < 20:
+            continue
+        share.append(100 * np.ptp(ahead(c.own(s)[..., 0]) - ahead(fore)) / swing)
+        upper = norm(c.place(f"forearm_{s}") - c.place(f"upperarm_{s}"))
+        bend = np.degrees(np.arccos(np.clip((upper * norm(fore)).sum(1), -1, 1)))
+        bent.append((bend.min(), bend.max()))
+    out = [("hand turns against its forearm, share of the swing", float(np.mean(share)), 8, "%")] if share else []
+    return out + [("elbows differ, left and right", float(np.abs(np.subtract(*bent)).sum()), 1.5, "deg")] if len(bent) == 2 else out
+
+
+def head_sways(c):
+    """(cm the head goes from side to side, the most) in a walk that travels. People do 5 to 9, but on a game character that reads as too much. A head that is pinned upright by an aim rig only slides, and that shows from 1.5."""
+    c = c.repeated(2) if c.loop else c
+    head, way = c.place("head"), (c.place("pelvis")[-1] - c.place("pelvis")[0]) * [1, 0, 1]
+    side = np.ptp((head - np.linspace(0, 1, len(head))[:, None] * way) @ np.cross([0, 1., 0], norm(way)))
+    pinned = np.ptp(c.axes("head"), axis=0).max() < .002
+    return float(side), 1. if pinned else 5.
+
+
 def walk(c):
     """What people judge a walk by: step length and width, the knee as the heel lands, elbow and upper arm range, bob and sway."""
     J, out = joints(c), {}

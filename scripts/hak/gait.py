@@ -433,7 +433,7 @@ def striding(pace):
     leg = {"thigh ahead": [(0, mix(22, 30, 30.5)), (.45, mix(-6, -3.5, -7)), (lifts + .01, mix(4, 1.5, -.5)), (mix(.89, .86, .87), mix(30.5, 33.5, 40.5))],                       # lands, farthest behind, toes leave, farthest in front
            "knee bent": [(0, mix(17, 22, 27.5)), (.12, mix(14, 19, 24.5)), (mix(.27, .27, .33), mix(9.5, 11.5, 23)), (mix(.73, .73, .72), mix(61.5, 78, 71)), (.95, mix(2, 11.5, 7))],   # lands, takes the weight, stands, swings through, reaches
            "foot toes down": [(0, mix(-14, -11.5, -12)), (.13, 0), (.33, mix(14, 13, 17.5)), (mix(.60, .62, .59), mix(64, 67, 67)), (.9, mix(-19.5, -18, -21))],                    # heel lands, flat, heel comes up, toes leave, toes up again
-           "hips turned ahead": wave(mix(4, 6, 6), 1), "hips dropped": wave(mix(-.3, .3, .4), mix(-1.2, -1.8, -2.2)), "hips toward": wave(mix(-.6, 0, 0), mix(2.2, 1.5, 1)),
+           "hips turned ahead": wave(mix(4, 6, 6), 1), "hips dropped": wave(mix(-.3, .3, .4), mix(-1.2, -1.8, -2.2)), "hips toward": wave(mix(-.6, 0, 0), mix(2., 1.1, .3)),
            "lifts": lifts, "lands": mix(.36, .42, .40), "wide": 7.4, "out": 5.}
     return {"l": leg, "r": leg}
 

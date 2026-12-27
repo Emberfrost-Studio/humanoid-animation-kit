@@ -26,6 +26,9 @@ Cheapest first: numbers (a second), sheets (seconds), moving pictures, the engin
 | hip swings, knee rises (loops that travel) | hip under 560 deg/s; knee 14 cm in a walk, 35 crouched, 30 in a run | the leg whips: hips too low, foot carried too high, step too long |
 | ankles apart as they pass (walks) | at least .62 of the distance between the hip joints, 12 cm | he walks on a rope: set the feet wider, without the hips swinging out over them |
 | chest, head over a step (walks) | chest turns 5 deg, nods and leans 3.5; head 3.5 in all | dead upper body. "Pinned" means neither ever turns: filmed through a game's aim rig, so shoulders and rise and fall are judged instead; check the clip itself too |
+| hand turns against its forearm (walks) | at least 8 % of the forearm's swing | the arm is one stiff piece: `hanging(..., loose=1)` |
+| elbows differ, left and right (walks) | at least 1.5 deg | exact mirrors look like a machine: `--uneven` |
+| head goes from side to side (walks) | at most 5 cm, 1 where a rig pins the head | less `hips toward`, less leaning of the chest |
 | thigh swings further than from lift-off to landing (walks) | under 30 deg, at most 42 | the leg kicks up and comes back: a calmer thigh, a lower foot |
 | joints that stutter | none in a walk (`--walk` fails on a knee over 40 deg/s); in a blow, only at the hit or as a foot lands | the ankle's height taken from the lowest point of the foot; hips that hit the end of a leg; two keys fighting |
 | the weapon's head slows down and is pushed on again | none (fails). One rest where the blow has run out and one hang are allowed, .6 s or more apart | separate keys for run-out, lift and cock: one way, see swings-and-combos.md |
