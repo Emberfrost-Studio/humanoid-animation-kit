@@ -22,11 +22,11 @@ ap.add_argument("--stand-off", type=float, default=11.), ap.add_argument("--hang
 args = ap.parse_args()
 rig = Rig(args.rig)
 pace = args.speed / (rig.thigh + rig.calf)
-back = abs(args.way) > 135                                     # beyond that he walks backward
+back = abs(args.way) > 100                                     # behind him he walks backward
 cycle = args.cycle or (1.81 - .355 * pace if back else 1.81 - .48 * pace if pace < 2 else 1.8 / pace)
 cycle = round(cycle * args.fps / 2) * 2 / args.fps             # a step must be a whole number of frames
 t = clock(-cycle, 2 * cycle)
-face = args.face if args.face is not None else 0. if back else args.way * .76      # sideways the hips turn most of the way, and the legs nearly walk ahead
+face = args.face if args.face is not None else (args.way - np.copysign(180, args.way)) * .76 if back else args.way * .76      # sideways the hips turn most of the way, and the legs nearly walk ahead
 go = np.radians(args.way - face)
 manner = (retreating if back else striding)(pace)
 for leg in {id(m): m for m in manner.values()}.values():

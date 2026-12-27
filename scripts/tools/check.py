@@ -58,15 +58,19 @@ def main():
     for path in args.clips:
         c = Clip.load(path).played(args.speed)
         hit = [tuple(float(x) for x in r.split("-")) for r in args.hit.split(",")] if args.hit else None
-        rows = checks.joint_report(c, hit, args.every, like)
+        aim = args.walk and checks.aimed(c) > 40                          # known, not passed: an approved clip does not raise this limit
+        rows = checks.joint_report(c, hit, args.every, {k: v for k, v in like.items() if k != "back, turned"} if aim and like else like)
         legs = ("hip", "knee", "ankle", "left foot", "right foot") if args.upper else ()
         rows = [x for x in rows if not legs or not x[1].startswith(legs)]
         hard = sum(h for h, _ in rows)
         bad += hard
         print(f"\n{path}: {len(c)} frames at {c.fps:g}, {(len(c) - 1) / c.fps:.2f} s, events {c.events or 'none'}")
         print(f"  joints: {hard or 'nothing'} beyond a real body, {len(rows) - hard} only with strain")
+        known = sum(h and aim and x.startswith("back, turned") for h, x in rows)
         for h, x in rows:
             print(("   !! " if h else "    ~ ") + x)
+            if h and aim and x.startswith("back, turned"):
+                print("      known, not passed: the chest is held to the aim while the hips turn where he walks" + (f"; the clip to compare has {like['back, turned']:.0f}" if like and "back, turned" in like else "") + ". More than a body can; look whether it shows")
         print("  the fastest points (cm a frame) and their hardest change of speed between two frames:")
         for n, m in checks.motion(c).items():
             print(f"    {n:<14}{m['fastest']:6.1f} at {m['when']:.2f} s ({m['metres']:.1f} m/s)   change {m['jump']:5.1f} at {m['jumps_at']:.2f} s")
@@ -208,7 +212,7 @@ def main():
             A, B = capsules(c), capsules(o)
             near = sorted(((g := gap(tuple(x[:n] if hasattr(x, "__len__") else x for x in a), tuple(x[:n] if hasattr(x, "__len__") else x for x in b)))[(i := int(np.argmin(g)))], na, nb, i / c.fps) for na, a in A.items() for nb, b in B.items())
             print("  nearest to the partner: " + ", ".join(f"{a} - {b} {d:.1f} cm at {t:.2f} s" for d, a, b, t in near[:6]))
-    print(f"\n{'FAILED: ' + str(int(bad)) + ' hard findings' if bad else 'passed: now look at it from several sides'}" + (". To explain or to mend first: " + "; ".join(explain) if explain else ""))
+    print(f"\n{'FAILED: ' + str(int(bad)) + ' hard findings' + (', of them known: the trunk turned by the aim' if known else '') if bad else 'passed: now look at it from several sides'}" + (". To explain or to mend first: " + "; ".join(explain) if explain else ""))
     sys.exit(bool(bad))
 
 

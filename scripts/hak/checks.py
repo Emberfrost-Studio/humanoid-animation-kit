@@ -75,6 +75,15 @@ def struck(hit, t):
     return np.any([(np.asarray(t) >= a) & (np.asarray(t) <= b) for a, b in hit or [(1, 0)]], axis=0)
 
 
+def aimed(c):
+    """Degrees between hips and chest, on the average, in a walk: over 40 the chest is held to where he aims while the hips go where he walks. 0 for anything that stays on the spot."""
+    go = (c.place("pelvis")[-1] - c.place("pelvis")[0])[[0, 2]]
+    if np.linalg.norm(go) < 30:
+        return 0.
+    a, b = ((c.axes(n)[..., 2] * [1, 0, 1]).mean(0) for n in ("pelvis", "chest"))
+    return float(np.degrees(np.arccos(np.clip(norm(a) @ norm(b), -1, 1))))
+
+
 def joint_report(c, hit=None, every=False, like=None):
     """[(hard?, text)]. hit: (from, to) seconds in which something throws him about; his joints may be whipped faster then. like: furthest() of a clip people approved: only what goes further than that is hard.
     A game's blow may ask more of a wrist than a real one gives, but there is a point where it looks insane, and an approved clip says where."""
