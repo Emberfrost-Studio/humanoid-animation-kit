@@ -80,19 +80,20 @@ class Performance:
         """Places given from the middle between the shoulders in the chest's axes (left, up, forward; cm) as world rows. The natural way to write a hand's path: it goes with the trunk."""
         return self.spot("chest", self.rig.shoulders) + self.turned("chest", v)
 
-    def hanging(self, s, ahead, bend, out=7., calm=.4, much=1.4):
+    def hanging(self, s, ahead, bend, out=7., into=None, palm=None, calm=.4, much=1.4):
         """An Arm that hangs and swings from the shoulder. ahead: how far the upper arm swings ahead of straight down; bend: the elbow, degrees, numbers or rows.
-        A calm walk: ahead -8 to 8, bend 18 to 27; a filmed brisk walk swings 15 to 40 at the elbow and looked too cheerful for most characters."""
+        A calm walk: ahead -8 to 8, bend 18 to 27; a filmed brisk walk swings 15 to 40 at the elbow and looked too cheerful for most characters.
+        out: how far the upper arm stands off the side; into: how far the forearm leans back in, both degrees; palm: how far the palm turns to the back, 0 = it looks at the thigh. The hand must pass BESIDE the thigh and its trousers: measure with scripts/blender/touch.py."""
         g, n, rad = 1 if s == "l" else -1, len(self.t), np.radians
-        ahead, bend, out = (np.broadcast_to(np.asarray(v, float), n) for v in (ahead, bend, out))
-        into = 3 + .55 * (ahead + 10) - (out - 7)
+        into = 3 + .55 * (np.asarray(ahead, float) + 10) - (np.asarray(out, float) - 7) if into is None else into
+        ahead, bend, out, into = (np.broadcast_to(np.asarray(v, float), n) for v in (ahead, bend, out, into))
         face = np.array([ry(w) for w in gauss(self.hips[:, 0], .12)])
         go = lambda v: np.einsum("nij,nj->ni", face, v)
         top = self.spot("chest", self.rig.pivot[f"upperarm_{s}"])
         E = top + self.rig.upper * norm(go(np.column_stack([g * np.sin(rad(out)), -np.cos(rad(ahead)), np.sin(rad(ahead))])))
         F = go(np.column_stack([-g * np.sin(rad(into)), -np.cos(rad(into)) * np.cos(rad(ahead + bend)), np.cos(rad(into)) * np.sin(rad(ahead + bend))]))
-        palm = go(np.tile(norm(np.array([-g * .93, -.05, -.36])), (n, 1)))
-        return Arm(spots=[Goal((0, 0, 0), E + self.rig.fore * F, much)], ways=[Goal((0, 0, 1), palm, .3)], elbow=[Goal(None, E, .6 * much)], calm=calm, collar_speed=90)
+        look = np.array([-g * .93, -.05, -.36] if palm is None else [-g * np.cos(rad(palm)), 0, -np.sin(rad(palm))])
+        return Arm(spots=[Goal((0, 0, 0), E + self.rig.fore * F, much)], ways=[Goal((0, 0, 1), go(np.tile(norm(look), (n, 1))), .3 if palm is None else 1.5)], elbow=[Goal(None, E, .6 * much)], calm=calm, collar_speed=90)
 
     def arms(self, arms, **how):
         """Solves the given arms; the ones left out keep hanging still. Returns flow.solve's report."""
@@ -124,12 +125,11 @@ class Performance:
         hands.fingers(self.poses, self.t, s, *marks)
 
     def fist(self, s, bar=(0, 1, 0)):
-        """(the middle of the fist, the way a held bar points, the way the knuckles look), rows a sample."""
+        """(the middle of the fist, the way a held bar points, the way the knuckles look), rows a sample. bar: one direction in the hand's own axes, or rows."""
         h, out = self.rig.hand[s], []
-        for p in self.poses:
+        for p, b in zip(self.poses, norm(np.broadcast_to(np.asarray(bar, float), (len(self.poses), 3)))):
             H, a = p.own(s), np.radians(p.slant.get(s, 0))
             L = np.array([[np.cos(a), np.sin(a), 0], [-np.sin(a), np.cos(a), 0], [0, 0, 1]])
-            b = norm(np.array(bar, float))
             e = np.array([1., 0, 0])
             out.append((p.at[f"hand_{s}"] + H @ h.fist, H @ L @ b, H @ L @ norm(e - b * dot(e, b))))
         return tuple(np.array(x) for x in zip(*out))

@@ -12,7 +12,7 @@
 Hidden objects are skipped by selection-based exporters without a word. Importing another FBX can change the scene's frame rate: set it again.
 
 ## Unity (used here: 6000.3, Unity 6.3)
-`scripts/unity/HumanoidClipImporter.cs` sets the following. It was written against the documented API and has **not** been run by the kit's tests.
+The tested way in, step by step, with a check of every bone: [unity.md](unity.md). It does not go through the `.fbx`. If you import the `.fbx` or `.glb` yourself:
 - **Rig: Generic, not Humanoid**, when clip and character share a skeleton. Humanoid converts to muscle values: hands leave the weapon by centimetres and feet slide. Use Humanoid only to share clips between different skeletons, with IK on hands and feet, and check contacts again. Better: play the kit's `.npz` onto the other rig with `bake.py`.
 - Animation compression off (or compare hands and feet after switching it on). Loop Pose off: the clip already closes. Loop Time only for loops.
 - Bone paths must match exactly; a converter's extra root prefix makes a clip that moves nothing. A file with only a rig may lose its top bone unless "Preserve Hierarchy" is on.

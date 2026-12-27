@@ -1,8 +1,9 @@
 """A walk that loops, from footsteps. Every number a director will ask about is an option.
 
-    python walk.py rig.json out/walk.npz [--beat .60] [--stride 60] [--width 5] [--swing 1] [--mood calm|brisk|heavy]
+    python walk.py rig.json out/walk.npz [--beat .60] [--stride 60] [--width 5] [--swing 1] [--out 16] [--mood calm|brisk|heavy]
 
-beat: seconds a step (.52 brisk, .60 easy, .72 slow). stride: cm between two footfalls, in kit space (52 slow, 60 easy, 70 brisk). swing: how much of the arms' swing to keep."""
+beat: seconds a step (.52 brisk, .60 easy, .72 slow). stride: cm between two footfalls, in kit space (52 slow, 60 easy, 70 brisk). swing: how much of the arms' swing to keep.
+out: degrees the arms stand off the sides (16 passes slim trousers with 3 cm of air, more for skirts and hip plates)."""
 import argparse
 import sys
 from pathlib import Path
@@ -16,7 +17,7 @@ from hak.gait import Step, Walk                                # noqa: E402
 from hak.performance import Performance                        # noqa: E402
 
 ap = argparse.ArgumentParser()
-ap.add_argument("rig"), ap.add_argument("out"), ap.add_argument("--beat", type=float), ap.add_argument("--stride", type=float), ap.add_argument("--width", type=float, default=5.), ap.add_argument("--swing", type=float), ap.add_argument("--mood", default="calm", choices=("calm", "brisk", "heavy"))
+ap.add_argument("rig"), ap.add_argument("out"), ap.add_argument("--beat", type=float), ap.add_argument("--stride", type=float), ap.add_argument("--width", type=float, default=5.), ap.add_argument("--swing", type=float), ap.add_argument("--out", type=float, default=16.3, dest="out_deg"), ap.add_argument("--mood", default="calm", choices=("calm", "brisk", "heavy"))
 ap.add_argument("--fps", type=int, default=30)
 args = ap.parse_args()
 # low, high: the hips' height as the heel has landed and as the legs pass. ahead: the weight before the hips (further back with a longer stride, or the body drops onto every step)
@@ -38,11 +39,12 @@ head = np.column_stack([.6 * lead(.08), 0 * t + 1.5, -.5 * over(.1)])
 height = feet.ride(low, high)                                  # so high that the standing leg is nearly straight as the other passes it: lower, and he sneaks
 p = Performance(rig, t, feet, hips, height, chest, head, ahead=ahead)
 
-# arms: each goes with the other side's foot, a little after it. The elbow opens as the arm goes back
+# arms: each goes with the other side's foot, a little after it. The elbow opens as the arm goes back.
+# The hand passes beside the thigh, not in front of it: the arm slants out all the way down, most as the leg comes through, and the palm looks at the thigh, a little to the back. Bulky clothes: --out 20, and measure with touch.py
 arm = {}
 for s, g in (("l", -1), ("r", 1)):
     a = g * lead(.05)
-    arm[s] = p.hanging(s, -3 + 12 * swing * a, 17 + 7 * swing * loop_key(t - .10, cycle, .05, (0, g), (beat, -g)), out=11)
+    arm[s] = p.hanging(s, -3 + 12 * swing * a, 17 + 7 * swing * loop_key(t - .10, cycle, .05, (0, g), (beat, -g)), out=args.out_deg, into=args.out_deg * -.73 + 3 * a + 9 * a ** 2, palm=18)
 p.arms(arm, rate=30, stages=((5, 30), (10, 20)))
 for s in "lr":
     p.fingers(s, (0, "relaxed", 0))

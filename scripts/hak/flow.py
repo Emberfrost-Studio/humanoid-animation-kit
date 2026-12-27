@@ -6,7 +6,7 @@ included, as one smooth curve that a body can do, that goes there and stays clea
 poses   body.Pose a sample (curves.RATE a second) with legs, trunk and head as they shall be; the arms are filled in.
 Goal(what, where, much)
   what    spots: a point in the hand's own axes from the wrist (along the fingers, thumb side, palm; cm), or a number: that far up the held bar from the middle of the fist.
-          ways: a direction in the hand's own axes, or "bar".
+          ways: a direction in the hand's own axes (or rows of them), or "bar".
   where   rows a sample, in kit space (spots: places; ways: unit directions). One row is taken for all samples.
   much    a number or a row a sample. 1: being 3 cm (10 degrees) off costs as much as a joint at its limit. 100: a contact. curves.pulse(t, s, 100): only about second s.
 Two hands on one haft: both=(main, other, slide, on): the other fist is `slide` cm up the bar from the main one, as far as `on` (0 to 1, may be a row a sample) says.
@@ -39,8 +39,8 @@ class Arm:
     spots: list = field(default_factory=list)
     ways: list = field(default_factory=list)
     elbow: list = field(default_factory=list)       # Goals for the elbow (`what` unused): where it shall stand
-    bar: tuple = (0, 1, 0)                          # the held bar's direction in the hand's own axes
-    edge: tuple = ()                                # the way the held thing's edge looks in the hand's own axes. Given for both hands of one haft, they turn it as one
+    bar: tuple = (0, 1, 0)                          # the held bar's direction in the hand's own axes; rows a sample where the grip changes (a haft that lies otherwise in the fist at rest)
+    edge: tuple = ()                                # the way the held thing's edge looks in the hand's own axes. Given for both hands of one haft, they turn it as one. May be rows, too
     slant: float = 0                                # how far the bar may lie aslant in the palm, degrees. 0 for a weapon fixed to the hand bone; film hands may give up to 22
     rod: tuple = ()                                 # ((from, to, thickness), ...) up the bar: what must not go through the body or the floor
     free: object = 1.                               # a row a sample: 0 where that does not count (a blade that shall touch the floor)
@@ -50,6 +50,7 @@ class Arm:
     strict: float = 4.                              # how much the last two degrees before a joint's outer limit count
     follow: float = .5                              # how firmly the collar bones go with the arm instead of by themselves
     open: float = 12.                               # the least bend of the elbow, degrees: 12 is a long arm, 25-35 (97 to 95 % of its length) a blow at full reach that does not snap the elbow
+    wrist: float = 1.                               # how much further than a real wrist it may bend and the forearm roll. A game blow with two fists on a haft may need 1.2-1.4; people see it above that
     collar_speed: float = 200                       # degrees a second. Busy shoulders are the first thing people see
 
 
@@ -72,6 +73,11 @@ def _turn(w):
     return np.eye(3) + np.sin(a) / a * K + (1 - np.cos(a)) / a ** 2 * K @ K
 
 
+def _each(M, v):
+    """Rows of matrices times one vector, or a vector a row."""
+    return np.einsum("nij,nj->ni", M, np.broadcast_to(v, (len(M), 3)))
+
+
 def _rows(*r):
     return np.stack([np.stack(np.broadcast_arrays(*x), -1) for x in r], -2)
 
@@ -79,14 +85,14 @@ def _rows(*r):
 class _Side:
     """One arm as ten numbers a sample: the upper arm's turn (3), elbow, forearm palm up, wrist toward the palm, toward the little finger, the bar's lean, collar bone up, forward."""
 
-    def __init__(self, s, poses, arm):
-        rig, bar, self.open = poses[0].rig, arm.bar, arm.open
+    def __init__(self, s, poses, arm, pick=slice(None)):
+        rig, bar, self.open, self.wrist = poses[0].rig, arm.bar, arm.open, arm.wrist
         self.rig = rig
         P = rig.pivot
         self.s, self.g = s, 1 if s == "l" else -1
         self.C, self.at = np.array([p.R[rig.chest] for p in poses]), np.array([p.at_point(rig.chest, P[f"clavicle_{s}"]) for p in poses])
         self.out = P[f"upperarm_{s}"] - P[f"clavicle_{s}"]
-        self.la, self.lb, self.fist, self.bar = rig.upper, rig.fore, rig.hand[s].fist, norm(np.array(bar, float))
+        self.la, self.lb, self.fist, self.bar = rig.upper, rig.fore, rig.hand[s].fist, _pick(norm(np.array(bar, float)), pick)
         u = norm(np.array([.35 * self.g, -.6, .7]))
         v = flat(swing(u[None], np.array([0, 0, 1.]))[0], u)
         self.ref = np.stack([u, v, np.cross(u, v)], -1)
@@ -111,7 +117,7 @@ class _Side:
         H = np.stack([Q[..., 0], Q[..., 1], Q[..., 2] * g], -1)                      # fingers, thumb side, palm
         x = th[:, 7]
         L = _rows((cos(x), sin(x), 0. * x), (-sin(x), cos(x), 0. * x), (0. * x, 0. * x, 0. * x + 1))
-        return dict(A=A, E=E, W=W, H=H, fist=W + H @ self.fist, bar=H @ L @ self.bar, own=own)
+        return dict(A=A, E=E, W=W, H=H, fist=W + H @ self.fist, bar=_each(H @ L, self.bar), own=own)
 
     def ways(self, th, k):
         """The joints as people measure them (arms.angles): rows of (degrees, easy, possible)."""
@@ -125,10 +131,14 @@ class _Side:
         side = elbow_side(self.la * u * [g, 1, 1], np.einsum("nji,nj->ni", self.C, k["W"] - k["A"]) * [g, 1, 1])
         named = [(side, "elbow, turned out"), (-side, "elbow, turned in"), (q[:, 5], "wrist, toward the palm"), (-q[:, 5], "wrist, toward its back"), (q[:, 6], "wrist, to the little finger's side"), (-q[:, 6], "wrist, to the thumb's side"), (q[:, 4], "forearm, palm turned up"),
                  (-q[:, 4], "forearm, palm turned down"), (q[:, 3], "elbow, bent"), (across, "upper arm, across the chest"), (turned, "upper arm, rolled out"), (-turned, "upper arm, rolled in")]
-        rows = [(x, *LIMITS[n]) for x, n in named] + [(back, 30 - 8 * high, 53 - 9 * high), (self.open - q[:, 3], 0, 9)]
+        rows = [(x, *(np.array(LIMITS[n]) * (self.wrist if n[:5] in ("wrist", "forea") else 1))) for x, n in named] + [(back, 30 - 8 * high, 53 - 9 * high), (self.open - q[:, 3], 0, 9)]
         for x, (a, b, c, d) in ((q[:, 8], EASY["up"]), (q[:, 9], EASY["ahead"])):
             rows += [(x, b, d), (-x, -a, -c)]
         return rows
+
+
+def _pick(v, pick):
+    return v[pick] if v.ndim == 2 else v
 
 
 def _touch(p, a, b):
@@ -148,18 +158,18 @@ def solve(poses, arms, t, both=None, more=(), rate=60, stages=((5, 30), (10, 20)
     row = lambda v: np.broadcast_to(np.asarray(v, float), (N,))[pick]
     place = lambda v: np.broadcast_to(np.asarray(v, float), (N, 3))[pick]
     names = list(arms)
-    side = {s: _Side(s, few, a) for s, a in arms.items()}
+    side = {s: _Side(s, few, a, pick) for s, a in arms.items()}
     joint = lambda b: np.array([p.at[b] for p in few])
     on_ = lambda b, q: np.array([p.at_point(b, q) for p in few])
     P, tall = rig.pivot, rig.J["head_tip"] - rig.pivot["head"]
     solid = [(joint("pelvis") + [0, 2, 0], joint(rig.chest), 14.5 * girth), (joint(rig.chest), on_(rig.chest, rig.shoulders - [0, 6, 0]), 14. * girth), (on_("head", P["head"] + .1 * tall), on_("head", P["head"] + .62 * tall), 10.5)]
     solid += [(joint(f"thigh_{s}"), joint(f"calf_{s}"), 8.5 * girth) for s in "lr"] + [(joint(f"calf_{s}"), joint(f"foot_{s}"), 6. * girth) for s in "lr"]
     solid += [(place(a), place(b), r) for a, b, r in more]
-    G = {s: dict(spots=[(g.what, place(g.where), root(row(g.much)) / 3) for g in a.spots], ways=[(g.what, norm(place(g.where)), root(row(g.much) / .03046)) for g in a.ways],
+    G = {s: dict(spots=[(g.what, place(g.where), root(row(g.much)) / 3) for g in a.spots], ways=[(g.what if isinstance(g.what, str) else _pick(norm(np.array(g.what, float)), pick), norm(place(g.where)), root(row(g.much) / .03046)) for g in a.ways],
                  elbow=[(place(g.where), root(row(g.much)) / 3) for g in a.elbow], calm=root(row(a.calm)) / .349, free=root(row(a.free)), still=root(row(a.still) * smooth)) for s, a in arms.items()}
     if both:
         main, other, slide, hold = both[0], both[1], row(both[2]), row(both[3])
-        edges = [norm(np.array(arms[s].edge, float)) for s in (main, other)] if len(arms[main].edge) and len(arms[other].edge) else []
+        edges = [_pick(norm(np.array(arms[s].edge, float)), pick) for s in (main, other)] if len(arms[main].edge) and len(arms[other].edge) else []
 
     def spot(s, k, what):
         return k["fist"] + k["bar"] * what if np.isscalar(what) else k["W"] + k["H"] @ np.array(what, float)
@@ -174,7 +184,7 @@ def solve(poses, arms, t, both=None, more=(), rate=60, stages=((5, 30), (10, 20)
         for what, where, much in w["spots"]:
             r += list(((spot(s, k, what) - where) * much[:, None]).T)
         for what, where, much in w["ways"]:
-            r += list((((k["bar"] if isinstance(what, str) else k["H"] @ norm(np.array(what, float))) - where) * much[:, None]).T)
+            r += list((((k["bar"] if isinstance(what, str) else _each(k["H"], what)) - where) * much[:, None]).T)
         for where, much in w["elbow"]:
             r += list(((k["E"] - where) * much[:, None]).T)
         u = k["own"][..., 0]                                                       # the collar bone rises a third of the arm's lift over 30 degrees, and comes ahead a little as the arm reaches
@@ -193,7 +203,7 @@ def solve(poses, arms, t, both=None, more=(), rate=60, stages=((5, 30), (10, 20)
     def together(ks):
         m, o = ks[main], ks[other]
         h = root(hold)[:, None]
-        turned = [(m["H"] @ edges[0] - o["H"] @ edges[1]) * h / root(.0076)] if edges else []
+        turned = [(_each(m["H"], edges[0]) - _each(o["H"], edges[1])) * h / root(.0076)] if edges else []
         return np.concatenate([(o["fist"] - m["fist"] - m["bar"] * slide[:, None]) * h / .5, (m["bar"] - o["bar"]) * h / root(.0076), *turned], 1)
 
     def tip(s, k):

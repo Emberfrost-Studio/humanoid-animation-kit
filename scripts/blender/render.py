@@ -4,6 +4,7 @@
 Views: front, back, side (the character's left), right, three_quarter, back_quarter, top, hand_l, hand_r, feet, eyes (first person). --rig rig.json is needed for hands, feet and eyes.
 --trail: a dot a frame for hands, head and the weapon's end (green); the camera then stands still.
 --textures: the character in his own textures instead of grey.
+--close .8: only the hips and what passes them, .8 m high, in every view of the whole body: do the hands touch the legs?
 --still keeps the camera where it is; otherwise it goes along with the hips (level), smoothly. Without --gif, --mp4 or --sheet all sheets are made.
 A GIF shows 25 pictures a second, or --rate 50 to judge fast or finished motion, taken at exactly those times: pictures left out of 30 or 60 look like a hitch in the motion."""
 import argparse
@@ -22,6 +23,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out"), ap.add_argument("--views", default="front,side,three_quarter"), ap.add_argument("--rig"), ap.add_argument("--size", type=int, default=360), ap.add_argument("--every", type=int, default=0)
     ap.add_argument("--start", type=int), ap.add_argument("--end", type=int), ap.add_argument("--fov", type=float, default=90), ap.add_argument("--name", default="clip"), ap.add_argument("--columns", type=int), ap.add_argument("--rate", type=int, default=25, choices=(25, 50))
+    ap.add_argument("--close", type=float)
     ap.add_argument("--eye", help="ahead,up in metres from the head bone: a game's own camera, that stays level whatever the head does; the picture gets 16:9 and --fov is its height")
     for f in ("gif", "mp4", "sheet", "still", "trail", "textures"):
         ap.add_argument(f"--{f}", action="store_true")
@@ -100,6 +102,8 @@ def main():
         across /= np.linalg.norm(across)
         up = np.cross(way, across)
         x = np.concatenate([(p - [a[0], a[1], 0]) @ np.column_stack([across, up]) for p, a in zip(cloud, along)])
+        if args.close:
+            return way, args.close, args.close, np.mean([M[:3, 3] - [a[0], a[1], 0] for M, a in zip(track["hips"], along)], 0) - np.array([0, 0, .1])
         wide = 2 * max(-x[:, 0].min(), x[:, 0].max()) + .25
         return way, max(wide, .8), x[:, 1].max() - x[:, 1].min() + .3, up * (x[:, 1].max() + x[:, 1].min()) / 2
 

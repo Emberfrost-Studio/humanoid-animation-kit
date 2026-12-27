@@ -1,0 +1,37 @@
+# Into Unity
+
+Tested in Unity 6.3 (6000.3), Generic rig: a looping walk on a clothed character with 88 bones. Every bone on every frame within .03 cm and .25 deg of Blender, loop seam .001 cm, standing feet creep under .4 cm.
+
+## Do this
+```
+blender -b --factory-startup --python scripts/blender/bake.py -- --out out/w.blend --fbx out/A_Walk.fbx --rig_only --clip_name A_Walk --root in_place --actor hero.fbx,rigs/hero.json,out/walk.npz
+blender -b --factory-startup --python scripts/blender/check_export.py -- out/A_Walk.fbx --rig rigs/hero.json
+```
+Unity needs only `out/A_Walk.unity.txt` from that: each bone's place and turn since the rest pose, every frame, in Unity's axes. The `.fbx` is for other programs. Write down the speed `--root in_place` prints: the game moves the character by exactly that.
+
+Then `scripts/unity/HumanoidClips.cs`, two methods. With Unity's pipeline package, nothing is added to the project and nothing recompiles:
+```
+unity command script run --file <kit>/scripts/unity/HumanoidClips.cs --entry HumanoidClips.Import --args '["C:/out/A_Walk.unity.txt","Assets/Hero.prefab","","Assets/Clips/A_Walk.anim",""]'
+unity command script run --file <kit>/scripts/unity/HumanoidClips.cs --entry HumanoidClips.Check --args '["Assets/Clips/A_Walk.anim","Assets/Hero.prefab","","C:/out/A_Walk.unity.txt",1.0,"foot_l,foot_r"]'
+```
+Without it: put the file into an `Editor` folder and call both from a menu item.
+- Third value: the object that holds the Animator **in the game**. Clip paths start below it. `""` takes the prefab's own Animator. Look at a clip that works in your project: its first path tells you (`root/pelvis` = the parent of `root`).
+- Last value of Import: the method of your footstep script, or `""`. Last two of Check: metres a second, and the foot bones.
+- Import never overwrites a clip. To replace one, delete the file and its place in the project yourself, or copy the new curves into it so its id stays.
+- Not in Play mode.
+
+**Every line of Check must say ok.** Bones that sit elsewhere on your character at rest (sockets for gear, another body) are named and only their turn is compared. A long list there means another body: look at hands and feet.
+
+## What goes wrong otherwise
+| Seen | Cause |
+|---|---|
+| hips 90 m up, feet the same | an `.fbx` with only a rig keeps centimetres in its bones; the metre scale sits on an object that the clip leaves out |
+| hands and weapon sockets turned by 180 deg | Blender writes its own bone axes; copying local curves onto the original skeleton does not fit. Only turns since the rest pose carry over |
+| nothing moves, no error | clip paths start at another object than the Animator |
+| hands leave the weapon, feet slide | Humanoid rig, key reduction, or Loop Pose |
+| a class read with `JsonUtility` is empty, no error | the script was compiled in memory; plain text lines work |
+| a photo script shows the same pose every time | skinned meshes are refreshed once an editor frame: `BakeMesh` for each picture, and throw the first picture away (it may use the coarsest mesh level) |
+| twisted at a blend with other clips | not the clip: look at the blend, layers and masks in the game |
+
+## After the numbers
+Film it in Unity from four sides beside the Blender film, with a striped floor that passes at the clip's speed: a sliding foot shows at once. Then look at it in the game, through your own controller: rates, blends, masks and head aim are not in these checks.

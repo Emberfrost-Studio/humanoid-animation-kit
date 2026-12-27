@@ -25,7 +25,7 @@ Cheapest first: numbers (a second), sheets (seconds), moving pictures, the engin
 | walk: feet apart | 8-14 cm | `--width` |
 | walk: knee as the other passes | under 20 deg, brisk under 27 | hips too low |
 | walk, run: arm behind the opposite leg | within 10% of a cycle | time the arms to the thigh, not to the footfall |
-| his own limbs | clear; fails when one is 6 cm inside another | move the hands or the hips, not the elbow |
+| his own limbs | clear; fails when one is 6 cm inside another. **Bones with a thickness, no hands, no clothes: "clear" is not enough**, see 1b | move the hands or the hips, not the elbow |
 
 Joint limits in degrees, "without strain / at all":
 
@@ -44,6 +44,10 @@ People obey them. Monsters may break them, on purpose.
 
 These checks see one frame or one joint. **They do not see weight and calm over seconds.** A frantic arm, a floating blow and a mace parried like a feather all passed.
 
+## 1b. Hands against legs and clothes
+`blender -b baked.blend --python scripts/blender/touch.py -- --rig rig.json --need 3 [--shape defaultHeavy=1]`
+The real meshes, every frame: how near hands and forearms come to the body and what it wears, when, and to which bone. Under 0 is inside, and the number is how far the hand must go out to be free. For every clip with a hand near the body: walks, runs, idles, sheathing. **Bake the clip on the bulkiest clothes it will be worn with, too.** A calm walk had passed every number and two looks at the sheets with a thumb 4.6 cm in the thigh; a person saw it at once in the engine. Then look: `render.py --close .75 --views front,back_quarter`.
+
 ## 2. Sheets
 `blender -b --factory-startup baked.blend --python scripts/blender/render.py -- pics --rig rig.json --views front,side,three_quarter,back_quarter,top --every 2`
 - **At least four sides**, always the same ones; feet, hands (`hand_r`) and `eyes` where they matter. Left limbs blue, right orange.
@@ -60,7 +64,7 @@ These checks see one frame or one joint. **They do not see weight and calm over 
 The engine's animator, the game's camera, the thickest armour, the other body. This finds what nothing before it can: wrong playback rate, a layer that blends, a weapon of another size.
 
 ## Test the tests
-Once per project put a 3 cm foot slide, a 25 deg head pop and a 3 cm sink into a good clip and see that all three are reported. Known blind spots: only a level floor; clothes and armour are not measured; the hands of a partner clip are capsules, not fingers.
+Once per project put a 3 cm foot slide, a 25 deg head pop and a 3 cm sink into a good clip and see that all three are reported. Known blind spots: only a level floor; clothes and armour are measured only by `touch.py`, against his own hands; the hands of a partner clip are capsules, not fingers.
 
 ## Order when something is wrong
 Feet and hips, then trunk, then arms, then fingers. Fixing a wrist on a body that will still move is work done twice.

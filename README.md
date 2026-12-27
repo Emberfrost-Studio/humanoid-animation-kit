@@ -38,11 +38,11 @@ makes a plain test humanoid, writes every example, checks, exports and films it.
 | `references/` | the methods, by topic |
 | `scripts/hak/` | the library (numpy only) |
 | `scripts/tools/`, `scripts/blender/` | command line tools |
-| `scripts/unity/` | import settings for Unity, not run by the tests |
+| `scripts/unity/` | brings a clip into Unity and compares every bone there |
 | `examples/`, `rigs/`, `tests/` | clips with source and GIF, finished film performances, bone maps, self test |
 
 ## Limits
-Human proportions and joints; level floor; no faces; no motion capture import. Not tested yet: import into Unity, Unreal and Godot, macOS, Linux. Export: [references/export-and-engines.md](references/export-and-engines.md).
+Human proportions and joints; level floor; no faces; no motion capture import. Unity: one walk brought in and compared bone by bone, by hand, not by the self test ([references/unity.md](references/unity.md)). Not tested yet: Unreal, Godot, macOS, Linux. Export: [references/export-and-engines.md](references/export-and-engines.md).
 
 ## Licence
 [MIT](LICENSE), code, text and example motion. The scripts in `scripts/blender` use Blender's Python interface, which is GPL; MIT is compatible with it, and what you export is yours.

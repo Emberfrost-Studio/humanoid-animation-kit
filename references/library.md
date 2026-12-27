@@ -15,7 +15,7 @@ A person's middle numbers in it: sole to ankle about 8, hip joints 78 over the a
 |---|---|
 | `curves` | `clock(a, b)`, `key(t, soft, (second, values...), ...)` smooth, no overshoot, `loop_key(t, period, soft, ...)`, `ease(t, a, b)` 0 to 1, `pulse(t, second, much)`, `gauss(x, seconds)`, `spring(x, hertz, damping)`, `wander(t, seed, period, amount)` |
 | `gait` | `Walk(rig, [Step], t)`, `Stand(rig, [Plant], share, t)`, `Run(rig, t, speed, beat)`; the dataclasses' comments name every option |
-| `performance` | `Performance(rig, t, feet, hips, height, chest, head, ahead)`: `.arms({...})`, `.hanging(side, ahead, bend)`, `.from_chest(v)`, `.spot(part, rest_point)`, `.turned(part, v)`, `.balance(where, share)`, `.fingers(side, (second, set, seconds), ...)`, `.fist(side)`, `.held(name, side, length, bar=)`, `.prop(name, at, R)`, `.save(path, fps, start, end, loop, events)` |
+| `performance` | `Performance(rig, t, feet, hips, height, chest, head, ahead)`: `.arms({...})`, `.hanging(side, ahead, bend, out, into, palm)`, `.from_chest(v)`, `.spot(part, rest_point)`, `.turned(part, v)`, `.balance(where, share)`, `.fingers(side, (second, set, seconds), ...)`, `.fist(side)`, `.held(name, side, length, bar=)`, `.prop(name, at, R)`, `.save(path, fps, start, end, loop, events)` |
 | `flow` | `Arm(spots, ways, elbow, bar, rod, calm, strict, ...)`, `Goal(what, where, much)`, `solve(...)` (called by `.arms`) |
 | `hands` | `SETS`: relaxed, open, flat, grip, fist, claw, point; `grip(side, wide)`, `bent(side, curls, thumb)` |
 | `ragdoll` | `Ragdoll(rig, mass)`: `.start(pose, before, dt)`, `.hold(part, rest_point, to)`, `.let_go()`, `.beside(lines)`, `.run(dt, goal, tone)`; `shape`, `shapes`, `Played(...).save` |

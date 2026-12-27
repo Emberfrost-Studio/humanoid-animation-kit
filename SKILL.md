@@ -30,8 +30,9 @@ python scripts/tools/check.py out/clip.npz --rig rigs/hero.json
 blender -b --factory-startup --python scripts/blender/bake.py -- --out out/clip.blend --actor hero.fbx,rigs/hero.json,out/clip.npz
 blender -b --factory-startup out/clip.blend --python scripts/blender/render.py -- pics --rig rigs/hero.json --views front,side,three_quarter,back_quarter --every 2
 ```
-5. Look at the pictures, large, and name what you see frame by frame. Change **one** thing, go again.
-6. Export with `--fbx` or `--glb`, then `check_export.py`, then compare in the engine: `references/export-and-engines.md`.
+5. Hands near the body (every walk, run and idle): `touch.py`, on his real clothes: `references/checking.md`, 1b.
+6. Look at the pictures, large, and name what you see frame by frame. Change **one** thing, go again.
+7. Export with `--fbx` or `--glb`, then `check_export.py`, then compare in the engine: `references/unity.md`, others `references/export-and-engines.md`.
 
 ## Which page for which task
 | Task | Read | Start from |
@@ -46,7 +47,8 @@ blender -b --factory-startup out/clip.blend --python scripts/blender/render.py -
 | cape, robe, skirt, hair; skin that breaks | `references/cloth.md` | `rigs/box_human_skirt.cloth.json` |
 | seen from the player's eyes | `references/first-person.md` | |
 | film scene, cameras, cuts | `references/cinematics.md` | `examples/scene` |
-| Unity, Unreal, Godot, Cascadeur, another rig | `references/export-and-engines.md` | |
+| into Unity | `references/unity.md` | |
+| Unreal, Godot, Cascadeur, another rig | `references/export-and-engines.md` | |
 | "it looks wrong" | tables of faults in the page for that move, `references/checking.md` | |
 | before anybody sees it | `references/checking.md`, `references/review.md` | |
 

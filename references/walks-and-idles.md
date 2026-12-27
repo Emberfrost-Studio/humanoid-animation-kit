@@ -11,6 +11,7 @@ Examples: `examples/walk/walk.py` (calm, brisk, heavy), `examples/run/run.py`. L
 | hips up and down, cm | 3-4 | 4-5 | 4-5.5 |
 
 - **Free arms hang and swing from the shoulder**, each with the opposite foot, a little after it (.05 s). Elbow about 10-17 deg at the back, 24-40 at the front. Arms bowed out, held behind, or bent and still are rejected every time.
+- **The hand passes beside the thigh, never in front of it**: at least 3 cm of air on slim trousers. Measure it on the real meshes with `scripts/blender/touch.py`, also in the bulkiest clothes: 16 deg at the shoulder is enough for trousers, a robe or hip plates need about 22 (`walk.py --out 22`). Slant the whole arm out rather than only the elbow, and turn the palm about 18 deg to the back: at 0 one looks into his palms from the front.
 - **Feet near one line**: 5-6 cm out from the middle each. From 17 cm between the feet it waddles; 27-33 only for a huge armoured body.
 - The foot arrives still moving a little (25 cm/s ahead, 15 down), heel first, flat after .17 s. The heel is up well before the other foot lands (about 25 deg as it lands).
 - **He pushes off: the rear foot is pitched 55-65 deg as its toes leave the floor**, and still hangs toes-down as it swings past the other leg. At 35 he only picks his feet up, as if out of mud, while every joint is within its limits. `check.py --walk` prints it.
@@ -59,6 +60,6 @@ Down: .8 s a step, on the ball with the toes 20 deg down, heel follows in .25 s;
 | trudges, lifts his feet | no push-off: the rear foot leaves at 35 deg | `Step.lift` 55-63 |
 | hands like claws in a calm walk | thumbs standing off | the `relaxed` set, thumb beside the index finger |
 | drops onto every step | the hips cannot stay up as the front heel lands, and fall 2 cm in 4 pictures | shorter stride, hips further back (`ahead`), `Walk` sinks into it beforehand |
-| thumb goes through the thigh | hands too near | `hanging(out=11)` |
+| hand or thumb goes through the thigh | the hand swings in front of the leg instead of beside it | `hanging(out=16, into=-12, palm=18)`: the arm slants out all the way down, most as its own leg comes through; then `touch.py` |
 | shaking chest at the start | first steps faster than the gait's own beat | plan steps, cap the cadence |
 | jumps to the loop's start | cycle not a whole number of frames | round the beat |

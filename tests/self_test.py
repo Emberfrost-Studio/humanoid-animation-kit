@@ -27,11 +27,11 @@ script = lambda *p: os.path.join(kit, *p)
 failed, done = [], 0
 
 
-def run(name, *cmd):
+def run(name, *cmd, must_fail=False):
     global done
     began = time.time()
     r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=out)
-    text, bad = r.stdout + r.stderr, r.returncode != 0
+    text, bad = r.stdout + r.stderr, (r.returncode == 0 or "FAILED" not in r.stdout) if must_fail else r.returncode != 0
     print(f"{'FAILED' if bad else 'ok':7}{name:34}{time.time() - began:5.1f} s")
     if bad:
         failed.append(name)
@@ -40,8 +40,8 @@ def run(name, *cmd):
     return not bad
 
 
-def blender(name, file, *rest, on=None):
-    return run(name, args.blender, "-b", "--factory-startup", *([on] if on else []), "--python-exit-code", "1", "--python", script("scripts", "blender", file), "--", *rest)
+def blender(name, file, *rest, on=None, **more):
+    return run(name, args.blender, "-b", "--factory-startup", *([on] if on else []), "--python-exit-code", "1", "--python", script("scripts", "blender", file), "--", *rest, **more)
 
 
 wanted = lambda n: not args.only or n in args.only.split(",")
@@ -59,6 +59,11 @@ for n, (path, more) in CLIPS.items():
             blender(f"import {n}.{kind} again", "check_export.py", o(f"{n}.{kind}"), "--rig", rig)
 if wanted("walk"):
     run("the walk pushes off", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak import checks; from hak.clip import Clip; w = checks.walk(Clip.load({o('walk.npz')!r})); assert all(v > 50 for n, v in w.items() if 'toes leave' in n) and all(v < 35 for n, v in w.items() if 'other heel' in n) and sum('toes leave' in n for n in w) == 2, w")
+if wanted("walk"):
+    blender("the hands pass beside the thighs", "touch.py", "--rig", rig, "--need", "2", "--every", "3", on=o("walk.blend"))
+    run("write a walk with arms too near", python, script("examples", "walk", "walk.py"), rig, o("near.npz"), "--out", "2")
+    blender("bake it", "bake.py", "--out", o("near.blend"), "--actor", f"{box},{rig},{o('near.npz')}")
+    blender("a hand in the thigh is seen", "touch.py", "--rig", rig, "--need", "0", "--every", "3", on=o("near.blend"), must_fail=True)
 if wanted("combo"):
     blender("grip", "grip_check.py", out, "--rig", rig, "--prop", "sword", "--hand", "r", "--frame", "40", on=o("combo.blend"))
     blender("pictures", "render.py", out, "--rig", rig, "--name", "combo", "--views", "side,front,hand_r,feet,eyes", "--every", "10", "--size", "200", on=o("combo.blend"))

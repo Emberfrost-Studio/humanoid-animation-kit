@@ -2,7 +2,7 @@
 
     blender -b --factory-startup --python check_export.py -- out/walk.fbx --rig rigs/my_rig.json
 
-It proves the file, not your engine: do the same comparison there (the .json holds the bones' world places at four frames; mind the engine's axes)."""
+An .unity.txt beside an .fbx is compared the same way. It proves the file, not your engine: do the same comparison there (for Unity HumanoidClips.Check does it; the .json holds the bones' world places at four frames; mind the engine's axes)."""
 import argparse
 import os
 import sys
@@ -38,4 +38,18 @@ for clip, row in info.items():
     ok = worst < .002 and round(length) == row["frames"]
     bad += not ok
     print(f"{clip}: {length:.0f} of {row['frames']} frames, bones at most {worst * 1000:.2f} mm off {'ok' if ok else '  <-- WRONG'}")
+    many = os.path.splitext(args.file)[0] + ("" if len(info) == 1 else "." + clip) + ".unity.txt"
+    if args.file.endswith(".fbx") and os.path.exists(many):
+        frames, turns = [], []
+        for w in (line.rstrip("\n").split("\t") for line in open(many, encoding="utf-8")):
+            if w[0] == "frame":
+                frames.append({})
+            elif w[0] == "bone":
+                x, y, z = map(float, w[2:5])
+                frames[-1][w[1]] = Vector((-x, -z, y))                             # back from Unity's axes
+                turns.append(sum(float(v) ** 2 for v in w[5:9]))
+        far = max((Vector(want[k]) - frames[want["frame"]][b]).length for want in row["bones_at"] for k, b in names.items())
+        ok = len(frames) == row["frames"] and far < .0005 and max(abs(q - 1) for q in turns) < 1e-4 and all(len(f) == len(rig.data.bones) for f in frames)
+        bad += not ok
+        print(f"{clip}, for Unity: {len(frames)} of {row['frames']} frames, bones at most {far * 1000:.2f} mm off {'ok' if ok else '  <-- WRONG'}")
 sys.exit(1 if bad else 0)
