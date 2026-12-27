@@ -38,7 +38,7 @@ blender -b --factory-startup out/clip.blend --python scripts/blender/render.py -
 | Task | Read | Start from |
 |---|---|---|
 | anything, first time | `references/library.md`, `references/key-poses.md` | `examples/first_clip` |
-| walk, run, idle, turn, stairs | `references/walks-and-idles.md` | `examples/walk`, `examples/run` |
+| walk, run, idle, turn, stairs | `references/walks-and-idles.md` | `examples/walk`, `examples/ways` (eight directions, crouched too), `examples/run` |
 | blow, combo, block, hit frames | `references/swings-and-combos.md`, `references/timing-and-weight.md` | `examples/sword_combo`, `examples/cut_thrust` |
 | both hands on a weapon | the same, and `references/hands-and-grips.md` | `examples/two_handed` |
 | holding, drinking, throwing, casting, bow | `references/hands-and-grips.md` | `examples/first_clip` |

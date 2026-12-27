@@ -15,7 +15,7 @@ Created for the game **Emberfrost**, a first-person fantasy arena and dungeon ga
 Most tools for agents pose bones or play somebody else's clips. This one starts from what a body does: which foot carries the weight, how the trunk turns, where the hand must be and when. A small numpy library finds balance, hips, knees and arms inside human joint limits; Blender puts it on your character, exports FBX or GLB and takes pictures from every side; a checker says what is wrong in degrees, centimetres and metres a second. With it come the working methods: 15 short pages of numbers, faults and remedies.
 
 ## What it does
-- walks, runs, blows, combos, two-handed swings, grabs and throws with a simulated victim
+- walks (also eight ways and crouched, for games), runs, blows, combos, two-handed swings, grabs and throws with a simulated victim
 - seven finished performances from a film as clips: a walk-up, a charge, acting, one side of a duel ([examples](examples/README.md))
 - one clip on many rigs: other names, sizes, rest poses, T-pose or arms down
 - cloth on bone chains, grips measured against the hand's skin, grey films from a shot list

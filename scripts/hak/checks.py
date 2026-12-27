@@ -193,6 +193,16 @@ def feet(c, rig=None, hit=None):
     return out
 
 
+def landings(c):
+    """{foot: [shares of the clip, 0-1, at which it comes down]}. Clips that a game blends must land each foot at the same share, or the mix slides both feet and sounds off the beat."""
+    out = {}
+    for s in "lr":
+        d = np.asarray(c.down[s], bool)
+        d = d[:-1] if c.loop else d
+        out[s] = (np.flatnonzero(d & ~(np.roll(d, 1) if c.loop else np.append(True, d[:-1]))) / len(d)).round(3).tolist()
+    return out
+
+
 def rest_share(c, slow=.5):
     """{hand: share of the clip its speed against the chest is under `slow` m/s}. A fighter's weapon hand rests about 45 % of a fight; the one that looked "crazy" rested 6 %."""
     out = {}

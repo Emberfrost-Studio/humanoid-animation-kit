@@ -19,9 +19,21 @@ Examples: `examples/walk/walk.py` (calm, brisk, heavy), `examples/run/run.py`. L
 - Hips yaw about 4 deg with the legs, drop 2.6 on the free side; the chest turns against them, 3-4 deg; the head stays calm.
 - Mood is a dose of the same walk: swing, lean, bob, beat. A grim man takes about a third of a brisk man's swing.
 - Tired: .57-.65 s a step, 56 and 60 cm (left and right differ a little), chest 17 deg forward, head 27, arms two thirds of the calm swing, feet 2 cm off the floor, `ride(73.9, 79.9)`, `ahead` -1.5.
-- Walking backward: toes first, feet almost on one line, 60% of the speed. Sideways: small steps, feet do not cross.
+- Walking backward, sideways, crouched: see "Eight ways".
 - First and last step: the standing leg pushes off, the other leg catches. Without this the hips sink over one leg and the knee bends to 60.
 - Loops: whole number of frames a step, solved with two cycles before and after and cut from the middle.
+
+## Eight ways (a game that faces one way and moves in all)
+Example: `examples/ways/ways.py`, sixteen clips from `Plant` and `Stand`. Chest and head look ahead, only the hips and legs know the direction.
+- **Every clip lands the left foot at the same share of the loop**, whatever its length: `checks.landings(clip)`. Two clips that disagree slide both feet the moment they are blended, however clean each one is.
+- **Give the diagonals clips of their own.** Forward and left mixed half and half shorten the step, pull the feet through the floor and slide, up to 1 m/s going back and left, even when the beat fits.
+- Sideways: the hips turn 45-50 deg into the step, no further (at 85 the waist is wrung), feet 10 cm off the line, 18 crouched, or the shins go through each other as they pass.
+- The arms belong to the chest: `hanging(face=0)`. Left to the hips' way, one hand lies on the belly in every sidestep.
+- Backward with a long step (over 70 cm): land on the toes, 34 deg, and let the heel down over most of the step. A foot flat at once bends the ankle to 53 and the knee stutters.
+- A quick step: the swinging foot hangs from its shin, `Plant(air=)` 30-45. Level, the ankle folds past 50.
+- Crouched (hips at 55-58 cm): he stays on the balls of his feet, `heel` 25-55 all the way through, or the ankles go to 80. Both knees keep the same height over the floor; hands up and ready, elbows at 60.
+- Hips too high for the step show as bob: when the solver says the legs are too short by more than 3 cm, lower `height`.
+- Two dozen numbers a clip are too many to guess: let a random search move them for a minute, scored with the kit's own checks, then look at the pictures.
 
 ## Held against real walking
 `check.py clip.npz --walk` prints thigh, knee and ankle at each tenth of the cycle above those of a usual easy walk. Read it **on the real character** before showing anybody: a box figure hides feet, hands and clothes. Biggest differences first; ten degrees are style, thirty are a fault. Quoted hip angles in books include about 10 deg that the pelvis leans; the table here is the thigh against the vertical.
@@ -62,5 +74,6 @@ Down: .8 s a step, on the ball with the toes 20 deg down, heel follows in .25 s;
 | knees pop a little as the leg reaches forward | the ankle's height came from the lowest point of the foot, which goes over from toes to heel within two frames; or the hips' rise and fall had corners | the ankle goes its own even way (`_lifted`), the hips one even wave a step (`ride`); `check.py --walk` |
 | drops onto every step | the hips cannot stay up as the front heel lands, and fall 2 cm in 4 pictures | shorter stride, hips further back (`ahead`), `Walk` sinks into it beforehand |
 | hand or thumb goes through the thigh | the hand swings in front of the leg instead of beside it | `hanging(out=16, into=-12, palm=18)`: the arm slants out all the way down, most as its own leg comes through; then `touch.py` |
+| feet slide only on the diagonals | two clips blended that land at different moments, or a mix where a clip was needed | "Eight ways", `checks.landings` |
 | shaking chest at the start | first steps faster than the gait's own beat | plan steps, cap the cadence |
 | jumps to the loop's start | cycle not a whole number of frames | round the beat |
