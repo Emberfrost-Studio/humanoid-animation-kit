@@ -17,7 +17,7 @@ unity command script run --file <kit>/scripts/unity/HumanoidClips.cs --entry Hum
 Without it: put the file into an `Editor` folder and call both from a menu item.
 - Third value: the object that holds the Animator **in the game**. Clip paths start below it. `""` takes the prefab's own Animator. Look at a clip that works in your project: its first path tells you (`root/pelvis` = the parent of `root`).
 - Last value of Import: the method of your footstep script, or `""`. Last two of Check: metres a second, and the foot bones.
-- Import never overwrites a clip. To replace one, delete the file and its place in the project yourself, or copy the new curves into it so its id stays.
+- Import never overwrites a clip; `Replace` does, and keeps its file, id and events.
 - Not in Play mode.
 
 **Every line of Check must say ok.** Bones that sit elsewhere on your character at rest (sockets for gear, another body) are named and only their turn is compared. A long list there means another body: look at hands and feet.
@@ -31,6 +31,7 @@ Without it: put the file into an `Editor` folder and call both from a menu item.
 | hands leave the weapon, feet slide | Humanoid rig, key reduction, or Loop Pose |
 | a class read with `JsonUtility` is empty, no error | the script was compiled in memory; plain text lines work |
 | a photo script shows the same pose every time | skinned meshes are refreshed once an editor frame: `BakeMesh` for each picture, and throw the first picture away (it may use the coarsest mesh level) |
+| the free arm is dragged to the weapon, perhaps across the player's view | the game pins the second hand to a marker bone on the weapon, and the clip keys that marker as if the hand held the grip all the time. Key it in every frame with the weapon's real place seen from that hand; film the player's view with the game's own arm step on |
 | twisted at a blend with other clips | not the clip: look at the blend, layers and masks in the game |
 
 ## After the numbers
