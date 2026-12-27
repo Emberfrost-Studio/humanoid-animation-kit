@@ -20,7 +20,7 @@ blender -b --factory-startup --python scripts/blender/read_rig.py -- hero.fbx ri
 No character at hand: `make_test_humanoid.py -- out/box.blend`, with `rigs/box_human.map.json`. Unsure whether the kit works here: `python tests/self_test.py --blender <path>` (about 4 minutes).
 
 ## Make a clip
-1. **Know the motion.** Seconds, contacts, what turns first. No idea: `references/reference-video.md`.
+1. **Know the motion.** Seconds on the player's screen, contacts, what turns first. No idea: `references/reference-video.md`.
 2. **Copy the nearest example** and change it: `examples/README.md`.
 3. **Feet, weight and trunk first**, arms after: `references/key-poses.md`.
 4. Write, check, bake, look:
@@ -55,7 +55,7 @@ blender -b --factory-startup out/clip.blend --python scripts/blender/render.py -
 | before anybody sees it | `references/checking.md`, `references/review.md` | |
 
 ## A clip may be shown when
-- [ ] `check.py` passes: no joint beyond a real body, no unexplained pop, feet creep under .3 cm, loops close.
+- [ ] `check.py` passes at the speed the clip is played at (`--speed`): no joint beyond a real body, no unexplained pop, feet creep under .3 cm, loops close.
 - [ ] Every contact is at its place at its moment (the example scripts print the distance) and does not stop dead there.
 - [ ] For a blow: peak 5-7 times the wind-up; hand, chest and weapon peak together at the hit; after it the weapon only gets slower, and no hold is frozen.
 - [ ] You looked at four sides or more, every frame of contacts and landings, and hands and feet close up.

@@ -47,6 +47,7 @@ Part names: pelvis, spine_1.., neck_1.., head, and with `_l` or `_r`: clavicle, 
 | `legs are x cm too short` | hips too high or step too long at that second |
 | first or last half second odd | not enough time before and after: start `clock` .5 s earlier |
 | the rear knee stays bent in a lunge, or legs too short though the step is right | `ahead` too large at that moment, hips too low, rear foot too near |
+| several solves at once crawl or never end | numpy takes every core for each of them. Set `OPENBLAS_NUM_THREADS=1`; the clip comes out the same |
 | the last pose is not the first one | a swivelled foot stands elsewhere than its plant says; `check.py` prints the difference. Move the plant by that much |
 | ankle 60+ deg toes down on a front foot that lifts | `leave=4`: it lifts flat, only a rear foot pushes off its toes |
 | rear foot "toes up" in a lunge | lift its heel: `heel=((HIT-.3, 0), (HIT, 30))` |
