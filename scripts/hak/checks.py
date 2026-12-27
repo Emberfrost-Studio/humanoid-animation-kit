@@ -418,6 +418,37 @@ def hops(c, least=1.2, slow=3., within=.8):
     return out
 
 
+def run_outs(c, within=.8, slow=1.5, near=12.):
+    """[(event, side, {joint: speed gained again}, fastest turn of the fist round the handle, degrees it turned, how far the arm straightens after the hit, how far it folds back within .33 s)] for every arm that holds the
+    weapon, from the hit until the weapon is slower than `slow` m/s, the fist from .05 s after the hit for all of `within`: it may go on turning on a weapon that lies still. Speeds in degrees a frame at 60 frames a second. The weapon's path can be smooth and the arm behind it still pop: "the right wrist still pops on the follow
+    through". There wrist, forearm and upper arm ALL gained speed again (1.3, 1.2 and 1.7); one or two of them alone nobody minded."""
+    def turning(R):
+        q = np.einsum("nji,njk->nik", R[:-1], R[1:])
+        return np.degrees(np.arccos(np.clip((np.trace(q, axis1=1, axis2=2) - 1) / 2, -1, 1))) * c.fps / 60
+    x = tips(c); weapon = next((n for n in x if n.endswith(" tip")), None)
+    if not weapon:
+        return []
+    prop, v, out = c.props[weapon[:-4]], np.linalg.norm(np.diff(x[weapon], axis=0), axis=1) * c.fps / 100, []
+    hits = sorted((s, n) for n, s in c.events.items() if n.startswith("hit"))
+    for i, (s, n) in enumerate(hits):
+        a, end = round(s * c.fps) + 1, round(min([s + within] + [q - .25 for q, _ in hits[i + 1:i + 2]]) * c.fps)
+        end = min(end, len(v))
+        b = max(next((j for j in range(a, end) if v[j] < slow), end), a + 2)
+        for side in "lr":
+            hand = c.place(f"hand_{side}")
+            if np.linalg.norm(np.cross(hand - prop["at"], prop["R"][:, :, 1]), axis=1)[a:end + 1].max() > near or end < a + round(.05 * c.fps) + 2:
+                continue
+            R = {k: c.axes(f"{k}_{side}") for k in ("upperarm", "forearm", "hand")}
+            speeds = {"wrist": turning(np.einsum("nji,njk->nik", R["forearm"], R["hand"])), "forearm": turning(R["forearm"]), "upper arm": turning(R["upperarm"])}
+            again = {k: float((w[a:b] - np.minimum.accumulate(w[a:b])).max()) for k, w in speeds.items()}
+            fist = turning(np.einsum("nji,njk->nik", R["hand"], prop["R"]))[a + round(.05 * c.fps):end]
+            u, f = norm(c.place(f"forearm_{side}") - c.place(f"upperarm_{side}")), norm(hand - c.place(f"forearm_{side}"))
+            bend = np.degrees(np.arccos(np.clip(dot(u, f), -1, 1)))
+            least = a + int(bend[a:b].argmin())
+            out.append((n, side, again, float(fist.max()), float(fist.sum() * 60 / c.fps), float(bend[a] - bend[least]), float(bend[least:least + round(.33 * c.fps) + 1].max() - bend[least])))
+    return out
+
+
 def restarts(c, least=.7, slow=3., apart=.6):
     """Between two hits the weapon's head may rest where the blow has run out and once more in the hang before the next, no more, and the two not close together. [(first hit, second hit, [(second, m/s) of every slowest point])]
     where it slows down and is pushed on again, by at least `least` m/s, more often than that or within `apart` seconds: that reads as choppy. Above `slow` m/s it is no rest."""

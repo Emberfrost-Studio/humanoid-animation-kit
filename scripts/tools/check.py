@@ -116,6 +116,16 @@ def main():
         for n, s, low, high in checks.hops(c):
             bad += 1
             print(f"  !! the weapon hops in the run-out of {n} at {s:.2f} s: {low:.1f} m/s, then {high:.1f} again. After a hit it may only get slower")
+        for n, s, again, fast, turned, straight, back in checks.run_outs(c):
+            side = dict(l="left", r="right")[s]
+            print(f"  {side} arm after {n}, deg a frame at 60: gains speed again " + ", ".join(f"{k} {v:.1f}" for k, v in again.items()) + f"; the fist turns {turned:.0f} deg round the handle, at most {fast:.1f} a frame")
+            if min(again.values()) > .5:
+                bad += 1
+                print(f"  !! the {side} arm pops in the run-out of {n}: wrist, forearm and upper arm are all pushed on again. Fold the arm in one go from its bend at the hit, keep the elbow on one course, spread the fist's turn from the wind-up on")
+            if fast > 3:
+                explain.append(f"the {side} fist turns fast round the handle after {n}")
+            if straight > 10 and back > 20:
+                explain.append(f"the {side} arm runs on until it is straight after {n} and folds back")
         stops = checks.frozen(c)
         if stops:
             bad += len(stops)

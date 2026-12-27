@@ -61,6 +61,16 @@ turn = np.radians(55) * np.clip((np.arange(len(wide)) / wide.fps - wide.events["
 wide.props[name]["R"] = np.array([[[np.cos(a), 0, -np.sin(a)], [0, 1, 0], [np.sin(a), 0, np.cos(a)]] @ R for a, R in zip(turn, wide.props[name]["R"])])
 assert checks.strays(wide) and not checks.strays(heavy) and not checks.strays(combo), "strays"
 
+# the weapon runs out smoothly, the arm behind it does not: "the right wrist still pops on the follow through"
+arm = copy.deepcopy(combo)
+late = np.radians(25) * key(np.arange(len(arm)) / arm.fps - arm.events["hit 1"], .01, (0, 0), (.18, 0), (.32, 1), (.6, 1))
+for part, much in (("upperarm_r", 1), ("forearm_r", 1.4)):
+    j = arm.parts.index(part)
+    arm.A[:, j] = np.array([[[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]] @ R for a, R in zip(late * much, arm.A[:, j])])
+popped = lambda c: [r for r in checks.run_outs(c) if min(r[2].values()) > .5]
+assert popped(arm) and not popped(combo) and not popped(heavy), "run_outs"
+assert all(r[3] < 3 for r in checks.run_outs(heavy)) and len(checks.run_outs(heavy)) == 2, "both fists stay on the handle"
+
 # a level cut that wobbles on the player's screen
 bent = copy.deepcopy(combo)
 name = next(iter(bent.props))

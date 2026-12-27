@@ -40,8 +40,9 @@ mark, down = np.array([1, 119., 156.]), np.array([0, -2000., 100.])      # where
 onward = ease(t, HIT, HIT + .06) * (1 - ease(t, RISE, RISE + .4))             # a chop runs out in its own line: low in front of him, the point just over the floor. Asked for deeper than the floor allows, it goes aside instead
 struck = ease(t, HIT - .10, HIT - .03) * (1 - ease(t, HIT + .06, HIT + .2))
 open_ = 2 * ease(t, HIT - .15, HIT + .05) * (1 - ease(t, RISE + .1, RISE + .5))      # bent over the haft the left elbow folds in before the belly unless it is told where to be
+settled = ease(t, HIT - .12, HIT) * (1 - ease(t, RISE + .3, RISE + .9))       # the left palm stays where the blow put it. Without this it turned 129 degrees round the grip while the weapon lay still
 off = p.arms({"r": Arm(spots=[Goal(0, fist, .6), Goal(78, mark + np.outer(t - HIT, down), pulse(t, HIT, 100))], ways=[Goal("bar", haft, .6 + 1.4 * onward), Goal((1, 0, 0), np.tile((0, -1., 0), (len(t), 1)), 1.2 * struck)], bar=(.42, .91, 0), rod=((-34, 96, 3),), calm=.4, still=2.5, strict=30),
-              "l": Arm(bar=(.36, .93, 0), calm=.4, still=2.5, strict=30, elbow=[Goal(None, p.elbow_out("l", fist + haft * HANDS, 60), open_)])}, both=("r", "l", HANDS, 1.))
+              "l": Arm(ways=[Goal((1, 0, 0), np.tile((0, -1., 0), (len(t), 1)), 3 * settled)], bar=(.36, .93, 0), calm=.4, still=2.5, strict=30, elbow=[Goal(None, p.elbow_out("l", fist + haft * HANDS, 60), open_)])}, both=("r", "l", HANDS, 1.))
 print("the blow lands", f"{off['r'][1][np.argmin(abs(t - HIT))]:.1f} cm from its mark; the hands leave the haft by at most {max(np.max(x) for x in off['l']) if len(off['l']) else 0:.1f} cm")
 for s in "lr":
     p.fingers(s, (0, grip(s, (5.2, 4.0, 4.6, 6.6)), 0))

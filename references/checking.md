@@ -22,6 +22,7 @@ Cheapest first: numbers (a second), sheets (seconds), moving pictures, the engin
 | joints that stutter | none in a walk (`--walk` fails on a knee over 40 deg/s); in a blow, only at the hit or as a foot lands | the ankle's height taken from the lowest point of the foot; hips that hit the end of a leg; two keys fighting |
 | the weapon's head slows down and is pushed on again | none (fails). One rest where the blow has run out and one hang are allowed, .6 s or more apart | separate keys for run-out, lift and cock: one way, see swings-and-combos.md |
 | the weapon swings out of its own stroke | none (fails) over 35 deg while it runs out | a goal through the floor or past the wrist; read the solver's notes |
+| the arm pops behind a smooth weapon | none (fails): wrist, forearm and upper arm all gaining over .5 deg a frame again; the fist round the handle under 3 | fold the arm in one go, keep the elbow on one course, spread the fist's turn |
 | the weapon hops in the run-out | none (fails): after a hit it only gets slower | a condition let go inside a repeated solve; a key too near the hit |
 | everything stands still | none (fails) over .12 s in the middle of a clip | let it sink on slower and slower, parts one after the other |
 | as the player sees it | a level cut: 0 deg, 2-3% off the line; a chop: 90 deg, 1%; no wiggles | write the head's way on the screen first |
