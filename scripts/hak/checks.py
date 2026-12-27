@@ -538,9 +538,9 @@ def gait(c):
     return {n_: (his, USUAL[n_]) for n_, his in (("thigh ahead", thigh), ("knee bent", thigh - shin), ("ankle, toes up", J["ankle", "l"]["ankle, toes up"][k]))}
 
 
-def alive(c):
+def alive(c, aimed=False):
     """[(what, value, least, unit)] for a walk that travels: how far apart the ankles pass each other, and whether chest, head and shoulders live. A walk with perfect legs under a still upper body looks dead, and feet on one
-    line look like a rope walk. Chest and head that never turn at all are pinned from outside (a game's aim rig): then the shoulders and the rise and fall are all there is, and they are judged instead."""
+    line look like a rope walk. aimed: a game holds chest and head to where the player aims. If they never turn at all then, the shoulders and the rise and fall are all there is, and they are judged instead."""
     c = c.repeated(2) if c.loop else c
     P, two = c.place, lambda v: float(np.ptp(v))
     go = norm((P("pelvis")[-1] - P("pelvis")[0]) * [1, 0, 1])
@@ -553,7 +553,7 @@ def alive(c):
     for b in ("chest", "head"):
         r = np.stack([side, [0, 1., 0], go]) @ c.axes(b)
         turns[b] = [two(np.degrees(v)) for v in (np.unwrap(np.arctan2(r[:, 0, 2], r[:, 2, 2])), np.arcsin(np.clip(-r[:, 1, 2], -1, 1)), np.arctan2(r[:, 1, 0], r[:, 1, 1]))]
-    if max(turns["chest"] + turns["head"]) < .1:
+    if aimed and max(turns["chest"] + turns["head"]) < .1:
         both = (P("upperarm_l") + P("upperarm_r"))[:, 1] / 2 - P("chest")[:, 1]
         return out + [("chest and head are pinned; both shoulders dip", two(both), .5, "cm"), ("chest and head are pinned; he rises and falls", two(P("head")[:, 1]), 1.5, "cm")]
     return out + [("chest turns", turns["chest"][0], 5, "deg"), ("chest nods and leans", float(np.hypot(*turns["chest"][1:])), 3.5, "deg"), ("head turns, nods and leans", float(np.linalg.norm(turns["head"])), 3.5, "deg")]
@@ -577,6 +577,17 @@ def loose(c):
         bent.append((bend.min(), bend.max()))
     out = [("hand turns against its forearm, share of the swing", float(np.mean(share)), 8, "%")] if share else []
     return out + [("elbows differ, left and right", float(np.abs(np.subtract(*bent)).sum()), 1.5, "deg")] if len(bent) == 2 else out
+
+
+def arms_along(c):
+    """[(what, cm, least, unit)] for free arms in a walk that goes sideways of the chest: how far the hands swing across the chest, against their shoulders. Arms go along the way he walks; if they only swing ahead and back,
+    he strafes with the arms of somebody walking straight on. People have 5 to 12 cm in an ordinary sidestep. Nothing for a walk within 20 degrees of straight ahead or back, and for arms that hold something."""
+    c = c.repeated(2) if c.loop else c
+    face, go = norm((c.axes("chest")[..., 2] * [1, 0, 1]).mean(0)), (c.place("pelvis")[-1] - c.place("pelvis")[0]) * [1, 0, 1]
+    side = np.cross([0, 1., 0], face)
+    share, held = abs(norm(go) @ side), "".join(p["hand"] for p in c.props.values())
+    swing = [float(np.ptp((c.place(f"hand_{s}") - c.place(f"upperarm_{s}")) @ side)) for s in "lr" if s not in held]
+    return [("hands swing sideways, the way he goes", float(np.mean(swing)), float(5 * share), "cm")] if swing and share > .34 else []
 
 
 def head_sways(c):

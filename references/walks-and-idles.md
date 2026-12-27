@@ -41,12 +41,24 @@ Examples: `examples/walk/stride.py` (a steady walk at any pace), `examples/walk/
 - weight: hips fall about 6 cm at 2.5 m/s, lowest a tenth of the step after the foot lands. At 4 he floats;
 - shoulders that hang (`--hang`): from a rig's rest pose they sit high and pulled back, and he looks stiff. Both dip about 1.5 cm as he lands.
 
+## Upper body: free, or held by the aim? Decide first
+| | free (the default) | held by the aim |
+|---|---|---|
+| for | third person cameras, films, menus, anybody seen from outside | shooters and first person games that hold chest and head to where the player aims, often with one body for both views |
+| write | `stride.py` | `stride.py --aimed` |
+| check | `check.py --walk` | `check.py --walk --aimed` |
+| chest | turns 12 deg over a step, nods 5, leans 3, against the hips | ahead; the game overwrites it, so shoulders, arms and the rise and fall carry all the life |
+| sidestep | the chest goes half-way along with the hips and leans 3 deg to where he goes, the head looks ahead | the chest stays, 70-80 deg against the hips. A body has 55: `check.py` fails it on "back, turned" and names it as known; `--like` does not excuse it |
+| head from side to side | 2.6-3.2 cm; 5.3 was called too much | nothing |
+
+An upper body made for aiming looks dead in a third person game, and a free one is wasted under an aim rig. What makes the head sway is the lean to the sides (each degree about .6 cm) and, in a sidestep, the nod: give the life to the turn instead.
+
 ## Sideways and backward
 `stride.py --way 90` (left), `-90`, `180`; diagonals ahead `--way 45`.
 - **A sidestep is a walk ahead under a chest that looks elsewhere.** The hips turn three quarters of the way to where he goes (68 of 90 deg), the legs walk nearly ahead, and only the trunk is twisted. With the hips turned less than about 60 deg the feet cross in front of each other and the thighs kick out.
-- That twist, 70-80 deg between hips and chest, is more than a body has (55), so `check.py` fails the clip on "back, turned", names it as known, and is right; `--like` does not excuse it. A game that pins the chest to the aim shows it all the same, and players accept it; for a scene without aiming let the chest turn along, which needs its own clip.
+- **Arms swing along the way he goes, not only ahead of the chest.** Walking sideways, both hands drift toward the side he goes to as the leading foot lands and back as the other one does, 10-12 cm in all, on top of a straight swing a third smaller than ahead (`hanging(..., sway=)`, `stride.py --sway`). It is little, and without it "he is strafing, but his arms look like he is walking straight forward". Diagonally about half. `check.py --walk` asks for it: "hands swing sideways".
 - **Backward is not the walk ahead in reverse.** The toes reach back and land first, the heel comes down after them, and the foot leaves over its heel; the thigh stays in front of him most of the time. `gait.retreating`. The arms swing the other way round against the landing foot. It is set for 125 to 150 cm/s in kit space; at 100 the knee stutters a little.
-- Arms go with the chest, not with the hips (`hanging(..., face=0)`), and swing a third less sideways. The thigh that turns under a hand needs room: that arm hangs 4 deg further out.
+- The arms' own ahead is the chest's, not the hips' (`hanging(..., face=)`). The thigh that turns under a hand needs room: that arm hangs 4 deg further out.
 - **Clips that a game mixes**: the same foot lands at the same share of the loop, and the legs do the same thing at the same time. Ahead and sideways mix cleanly this way (both walk ahead, only the hips differ). Backward mixed with a sidestep does not: one steps ahead, the other back, and the feet slide a metre a second. Give the game a clip of its own there: `--way 135`, the hips turned the other way (34 deg), walking backward.
 
 ## Crouched: not solved here

@@ -1,12 +1,13 @@
 """Prints everything hak/checks.py can say about clips, and fails (exit code 1) when something is beyond a real body.
 
-    python check.py clip.npz [more.npz] [--rig rig.json] [--walk] [--hit .55-.70] [--every] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper] [--speed 1.5] [--ends idle.npz]
+    python check.py clip.npz [more.npz] [--rig rig.json] [--walk] [--hit .55-.70] [--every] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper] [--speed 1.5] [--ends idle.npz] [--aimed]
 Any Python 3.10+ with numpy; Blender brings one: <blender>/<version>/python/bin/python. --hit: a time in which he is thrown about, or several (1.0-1.2,2.8-4); joints may be whipped faster then, and points may jump.
 --partner: a second person in the same space: how near the two bodies come (under 0 they are inside each other).
 --like: a clip people approved: joints fail only where they go further than it does. For a game's blows, whose wrists may do more than real ones.
 --eye: a game's camera, ahead,up in metres from the head bone: how straight each blow runs across the player's screen.
 --upper: the clip owns only chest and arms, legs and hips come from the game: they are not judged.
 --speed: how many times faster the game plays it. Frames, speeds, times and --hit are then the player's.
+--aimed: a walk for a game that holds chest and head to where the player aims. Then a chest that never turns is no fault, and hips turned far under it are named as known. Without it the upper body is free, and must live.
 --ends: the clip that follows, an idle after a draw: the last pose must be its first."""
 import argparse
 import sys
@@ -51,14 +52,14 @@ def own_limbs(c):
 
 def main():
     ap = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter, description=__doc__)
-    ap.add_argument("clips", nargs="+"), ap.add_argument("--rig"), ap.add_argument("--walk", action="store_true"), ap.add_argument("--hit"), ap.add_argument("--every", action="store_true"), ap.add_argument("--partner"), ap.add_argument("--like"), ap.add_argument("--eye"), ap.add_argument("--upper", action="store_true"), ap.add_argument("--speed", type=float, default=1.), ap.add_argument("--ends")
+    ap.add_argument("clips", nargs="+"), ap.add_argument("--rig"), ap.add_argument("--walk", action="store_true"), ap.add_argument("--hit"), ap.add_argument("--every", action="store_true"), ap.add_argument("--partner"), ap.add_argument("--like"), ap.add_argument("--eye"), ap.add_argument("--upper", action="store_true"), ap.add_argument("--aimed", action="store_true"), ap.add_argument("--speed", type=float, default=1.), ap.add_argument("--ends")
     args = ap.parse_args()
     rig, bad, explain = Rig(args.rig) if args.rig else None, 0, []
     like = checks.furthest(Clip.load(args.like)) if args.like else None
     for path in args.clips:
         c = Clip.load(path).played(args.speed)
         hit = [tuple(float(x) for x in r.split("-")) for r in args.hit.split(",")] if args.hit else None
-        aim = args.walk and checks.aimed(c) > 40                          # known, not passed: an approved clip does not raise this limit
+        aim = args.aimed and checks.aimed(c) > 40                          # known, not passed: an approved clip does not raise this limit
         rows = checks.joint_report(c, hit, args.every, {k: v for k, v in like.items() if k != "back, turned"} if aim and like else like)
         legs = ("hip", "knee", "ankle", "left foot", "right foot") if args.upper else ()
         rows = [x for x in rows if not legs or not x[1].startswith(legs)]
@@ -175,7 +176,7 @@ def main():
                         print(f"  {'!! ' * (v > 42)}{n} thigh swings {v:.0f} deg further than from lift-off to landing (people: under 30, at most 42)" + (": it kicks and comes back" if v > 42 else ""))
                         if 30 < v <= 42:
                             explain.append(f"{n} thigh overshoots its landing by a lot")
-                for n, v, least, unit in checks.alive(c) + checks.loose(c):
+                for n, v, least, unit in checks.alive(c, args.aimed) + checks.loose(c) + checks.arms_along(c):
                     bad += v < least
                     print(f"  {'!! ' * (v < least)}{n}: {v:.1f} {unit} over a step (at least {least:.1f})" + (": too still, or too close" if v < least else ""))
                 v, most = checks.head_sways(c)

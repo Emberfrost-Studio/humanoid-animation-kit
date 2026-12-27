@@ -32,7 +32,7 @@ Without it: put the file into an `Editor` folder and call both from a menu item.
 | a class read with `JsonUtility` is empty, no error | the script was compiled in memory; plain text lines work |
 | a photo script shows the same pose every time | skinned meshes are refreshed once an editor frame: `BakeMesh` for each picture, and throw the first picture away (it may use the coarsest mesh level) |
 | the free arm is dragged to the weapon, perhaps across the player's view | the game pins the second hand to a marker bone on the weapon, and the clip keys that marker as if the hand held the grip all the time. Key it in every frame with the weapon's real place seen from that hand; film the player's view with the game's own arm step on |
-| chest and head never move, whatever the clip does | an aim rig at full weight hides what a clip does with chest and head (`check.py` says "pinned" for a clip filmed that way). Judge both on the clip itself; under such a rig only the shoulders, arms and the rise and fall of the body are seen, so give those enough. A turn of chest and head there has to be added on top of the aim, in the game |
+| chest and head never move, whatever the clip does | an aim rig at full weight hides what a clip does with chest and head (`check.py --aimed` says "pinned" for a clip filmed that way). Judge both on the clip itself; under such a rig only the shoulders, arms and the rise and fall of the body are seen, so give those enough. A turn of chest and head there has to be added on top of the aim, in the game |
 | twisted at a blend with other clips | not the clip: look at the blend, layers and masks in the game |
 
 ## After the numbers
