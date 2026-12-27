@@ -45,8 +45,8 @@ People obey them. Monsters may break them, on purpose.
 These checks see one frame or one joint. **They do not see weight and calm over seconds.** A frantic arm, a floating blow and a mace parried like a feather all passed.
 
 ## 1b. Hands against legs and clothes
-`blender -b baked.blend --python scripts/blender/touch.py -- --rig rig.json --need 3 [--shape defaultHeavy=1]`
-The real meshes, every frame: how near hands and forearms come to the body and what it wears, when, and to which bone. Under 0 is inside, and the number is how far the hand must go out to be free. For every clip with a hand near the body: walks, runs, idles, sheathing. **Bake the clip on the bulkiest clothes it will be worn with, too.** A calm walk had passed every number and two looks at the sheets with a thumb 4.6 cm in the thigh; a person saw it at once in the engine. Then look: `render.py --close .75 --views front,back_quarter`.
+`blender -b baked.blend --python scripts/blender/touch.py -- --rig rig.json --need 3 [--shape defaultHeavy=1] [--around]`
+The real meshes, every frame: how near hands and forearms come to the body and what it wears, when, and to which bone. Under 0 is inside, and the number is how far the hand must go out to be free. For every clip with a hand near the body: walks, runs, idles, sheathing. **Arms before the chest or over the shoulder (blows, two-handed grips): add `--around`.** Without it everything is measured from his side, and a forearm in front of the ribs counts as 15 cm inside them. **Bake the clip on the bulkiest clothes it will be worn with, too.** A calm walk had passed every number and two looks at the sheets with a thumb 4.6 cm in the thigh; a person saw it at once in the engine. Then look: `render.py --close .75 --views front,back_quarter`.
 
 ## 2. Sheets
 `blender -b --factory-startup baked.blend --python scripts/blender/render.py -- pics --rig rig.json --views front,side,three_quarter,back_quarter,top --every 2`

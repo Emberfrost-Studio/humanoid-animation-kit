@@ -1,7 +1,8 @@
 """How near the hands and forearms come to the body and what it wears, by the real meshes, every frame. check.py only knows bones with a thickness: it cannot see a thumb on a trouser leg.
 
-    blender -b baked.blend --python touch.py -- --rig rig.json [--need 1.5] [--shape defaultHeavy=1] [--every 1] [--only legs]
+    blender -b baked.blend --python touch.py -- --rig rig.json [--need 1.5] [--shape defaultHeavy=1] [--every 1] [--only legs] [--around]
 baked.blend comes from bake.py. Bake the same clip onto the bulkiest clothes it will be worn with, too. --need: the air it asks for, cm. --only legs: leaves out what hangs on spine, neck and head.
+--around: for arms held before the chest or over the shoulder. Without it everything is measured from his side, which is right for hanging arms (it finds a hand under a hip plate) and wrong for a forearm in front of the ribs.
 Under 0 the hand is inside, and the number is how far it has to go out sideways. Fails (exit code 1) under --need. A hand laid on purpose on a hip fails as well: read the time and the bone."""
 import argparse
 import sys
@@ -52,11 +53,12 @@ def weights(o, parts):
 
 def main():
     ap = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter, description=__doc__)
-    ap.add_argument("--rig", required=True), ap.add_argument("--need", type=float, default=1.5), ap.add_argument("--every", type=int, default=1), ap.add_argument("--only"), ap.add_argument("--shape", action="append", default=[]), ap.add_argument("--csv")
+    ap.add_argument("--rig", required=True), ap.add_argument("--need", type=float, default=1.5), ap.add_argument("--every", type=int, default=1), ap.add_argument("--only"), ap.add_argument("--shape", action="append", default=[]), ap.add_argument("--around", action="store_true")
     args = ap.parse_args(argv())
     space = Space(args.rig)
     obj = max((o for o in D.objects if o.type == "ARMATURE" and space.map["pelvis"] in o.data.bones), key=lambda o: len(o.data.bones))
-    parts, left = parts_of(obj, space), Vector(space.turn(np.eye(3)) @ space.M[:, 0])
+    parts = parts_of(obj, space)
+    left, up, ahead = (Vector(space.turn(np.eye(3)) @ space.M[:, k]) for k in range(3))
     meshes = []
     for o in obj.children_recursive:
         if o.type == "MESH" and any(m.type == "ARMATURE" for m in o.modifiers):
@@ -100,16 +102,19 @@ def main():
             if not len(near):
                 row.append((15., ""))
                 continue
-            tree, out, best = BVHTree.FromPolygons(V.tolist(), near.tolist()), left * (1 if name[-1] == "l" else -1), (15., "")
+            tree, best = BVHTree.FromPolygons(V.tolist(), near.tolist()), (15., "")
+            sides = [left * (1 if name[-1] == "l" else -1)] + ([ahead, -ahead, up] if args.around else [])
             for p in P.tolist():
                 p = Vector(p)
                 _, _, i, d = tree.find_nearest(p, 15 / cm)
                 if i is None:
                     continue
                 if d < 5 / cm:
-                    _, _, j, far = tree.ray_cast(p + out * 15 / cm, -out, 15 / cm) # seen from his side, something of the body lies over the point: it is under or in that. Works for thin plates, too
-                    if j is not None:
-                        i, d = j, far - 15 / cm
+                    # seen from his side, something of the body lies over the point: it is under or in that. Works for thin plates, too. With --around it must lie under something from every side
+                    over = [tree.ray_cast(p + out * 15 / cm, -out, 15 / cm)[2:] for out in sides]
+                    if all(j is not None for j, _ in over):
+                        i, d = max(over, key=lambda x: x[1])
+                        d -= 15 / cm
                 if d * cm < best[0]:
                     best = (d * cm, bone[near[i][0]])
             row.append(best)

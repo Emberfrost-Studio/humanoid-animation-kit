@@ -64,7 +64,9 @@ if wanted("walk"):
     run("write a walk with arms too near", python, script("examples", "walk", "walk.py"), rig, o("near.npz"), "--out", "2")
     blender("bake it", "bake.py", "--out", o("near.blend"), "--actor", f"{box},{rig},{o('near.npz')}")
     blender("a hand in the thigh is seen", "touch.py", "--rig", rig, "--need", "0", "--every", "3", on=o("near.blend"), must_fail=True)
+    blender("from every side as well", "touch.py", "--rig", rig, "--need", "0", "--every", "3", "--around", on=o("near.blend"), must_fail=True)
 if wanted("combo"):
+    blender("an arm before the ribs is free", "touch.py", "--rig", rig, "--need", "0", "--every", "4", "--around", on=o("combo.blend"))
     blender("grip", "grip_check.py", out, "--rig", rig, "--prop", "sword", "--hand", "r", "--frame", "40", on=o("combo.blend"))
     blender("pictures", "render.py", out, "--rig", rig, "--name", "combo", "--views", "side,front,hand_r,feet,eyes", "--every", "10", "--size", "200", on=o("combo.blend"))
 if wanted("throw"):
