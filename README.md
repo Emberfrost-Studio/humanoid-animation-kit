@@ -42,7 +42,7 @@ makes a plain test humanoid, writes every example, checks, exports and films it.
 | `examples/`, `rigs/`, `tests/` | clips with source and GIF, finished film performances, bone maps, self test |
 
 ## Limits
-Human proportions and joints; level floor; no faces; no motion capture import. What was tested and what was not: [references/export-and-engines.md](references/export-and-engines.md), [NOT_INCLUDED.md](NOT_INCLUDED.md).
+Human proportions and joints; level floor; no faces; no motion capture import. Not tested yet: import into Unity, Unreal and Godot, macOS, Linux. Export: [references/export-and-engines.md](references/export-and-engines.md).
 
 ## Licence
 [MIT](LICENSE), code, text and example motion. The scripts in `scripts/blender` use Blender's Python interface, which is GPL; MIT is compatible with it, and what you export is yours.
