@@ -1,6 +1,6 @@
 """Prints everything hak/checks.py can say about clips, and fails (exit code 1) when something is beyond a real body.
 
-    python check.py clip.npz [more.npz] [--rig rig.json] [--walk] [--hit .55-.70] [--every] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper] [--speed 1.5] [--ends idle.npz] [--aimed]
+    python check.py clip.npz [more.npz] [--rig rig.json] [--walk] [--hit .55-.70] [--every] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper] [--speed 1.5] [--ends idle.npz] [--aimed] [--back idle.npz [--back-at 1.2,2.4-2.9] [--back-seconds .9] [--meet]]
 Any Python 3.10+ with numpy; Blender brings one: <blender>/<version>/python/bin/python. --hit: a time in which he is thrown about, or several (1.0-1.2,2.8-4); joints may be whipped faster then, and points may jump.
 --partner: a second person in the same space: how near the two bodies come (under 0 they are inside each other).
 --like: a clip people approved: joints fail only where they go further than it does. For a game's blows, whose wrists may do more than real ones.
@@ -8,7 +8,9 @@ Any Python 3.10+ with numpy; Blender brings one: <blender>/<version>/python/bin/
 --upper: the clip owns only chest and arms, legs and hips come from the game: they are not judged.
 --speed: how many times faster the game plays it. Frames, speeds, times and --hit are then the player's.
 --aimed: a walk for a game that holds chest and head to where the player aims. Then a chest that never turns is no fault, and hips turned far under it are named as known. Without it the upper body is free, and must live.
---ends: the clip that follows, an idle after a draw: the last pose must be its first."""
+--ends: the clip that follows, an idle after a draw: the last pose must be its first.
+--back: for a weapon in both hands: the idle the game blends to when the swing ends or is stopped. That way is no clip, so nothing else here sees it. --back-at: the seconds, or stretches, where it may end (chain points, a block, a wall); without it the last frame.
+--back-seconds: how long the game blends. --meet: the game lets both hands go to the handle (blends.way_back), not the second one alone. --lead: the hand the weapon is fastened to, if it is not the clip's."""
 import argparse
 import sys
 from pathlib import Path
@@ -16,7 +18,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from hak import checks, human                                  # noqa: E402
+from hak import blends, checks, human                                  # noqa: E402
 from hak.body import Rig                                       # noqa: E402
 from hak.clip import Clip                                      # noqa: E402
 
@@ -50,9 +52,36 @@ def own_limbs(c):
     return sorted(out)
 
 
+def ways_back(c, rig, args):
+    """Prints how the arms get from the swing to the idle in the game; the number of things that are wrong."""
+    idle, bad = Clip.load(args.back), 0
+    two = [n for n in c.props if n in idle.props and checks.long(c.props[n])]
+    if rig:
+        held = checks.both_hold(idle, rig)[0]
+        if not held:
+            print("  the way back to idle: the idle does not hold the handle in both hands, so no second hand is put back: not checked")
+            return 0
+    for n in two:
+        for part in (args.back_at or f"{(len(c) - 1) / c.fps}").split(","):
+            a, b = (float(x) for x in (part.split("-") * 2)[:2]) if "-" in part else (float(part),) * 2
+            i, j = (int(np.clip(round(x * c.fps), 0, len(c) - 1)) for x in (a, b))
+            all_ = [(f, blends.worst(blends.way_back(c, idle, n, f, args.back_seconds, lead=args.lead, meet=args.meet))) for f in range(i, j + 1)]
+            print(f"  the way back to idle with the {n}, stopped at {part} s ({'both hands meet' if args.meet else 'the second hand alone is put back'}; its place on the handle differs by {max(blends.slides(c, idle, n, f, args.lead) for f in (i, j)):.0f} cm):")
+            over = 0
+            for what in all_[0][1]:
+                f, (v, most) = max(((f, w[what]) for f, w in all_), key=lambda x: x[1][0] - (x[1][1] or 0))
+                wrong = bool(most is not None and v > most)
+                over += wrong
+                print(f"    {'!! ' * wrong}{what}: {v:.1f}" + (f" (at most {most:.0f})" if most else "") + (f", stopped at {f / c.fps:.2f} s" if j > i else ""))
+            if over:
+                print("    the arm snaps on the way" + ("" if args.meet else ": one arm cannot follow the handle. Let both hands meet (--meet shows it), or bring the two poses' hands nearer to each other on the handle"))
+            bad += over
+    return bad
+
+
 def main():
     ap = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter, description=__doc__)
-    ap.add_argument("clips", nargs="+"), ap.add_argument("--rig"), ap.add_argument("--walk", action="store_true"), ap.add_argument("--hit"), ap.add_argument("--every", action="store_true"), ap.add_argument("--partner"), ap.add_argument("--like"), ap.add_argument("--eye"), ap.add_argument("--upper", action="store_true"), ap.add_argument("--aimed", action="store_true"), ap.add_argument("--speed", type=float, default=1.), ap.add_argument("--ends")
+    ap.add_argument("clips", nargs="+"), ap.add_argument("--back"), ap.add_argument("--back-at"), ap.add_argument("--back-seconds", type=float, default=.9), ap.add_argument("--meet", action="store_true"), ap.add_argument("--lead", choices="lr"), ap.add_argument("--rig"), ap.add_argument("--walk", action="store_true"), ap.add_argument("--hit"), ap.add_argument("--every", action="store_true"), ap.add_argument("--partner"), ap.add_argument("--like"), ap.add_argument("--eye"), ap.add_argument("--upper", action="store_true"), ap.add_argument("--aimed", action="store_true"), ap.add_argument("--speed", type=float, default=1.), ap.add_argument("--ends")
     args = ap.parse_args()
     rig, bad, explain = Rig(args.rig) if args.rig else None, 0, []
     like = checks.furthest(Clip.load(args.like)) if args.like else None
@@ -162,6 +191,8 @@ def main():
             still = np.linalg.norm(c.at[-1] - c.at[-2], axis=-1).max() * c.fps if len(c) > 1 else 0
             if still > 60:
                 explain.append(f"something still moves at {still / 100:.1f} m/s on the last frame")
+        if args.back:
+            bad += ways_back(c, rig, args)
         if args.walk or c.loop and np.linalg.norm((c.place("pelvis")[-1] - c.place("pelvis")[0])[[0, 2]]) > 30:      # a loop that travels is a walk or a run, said or not
             for n, v, most in checks.leg_swing(c):
                 bad += v > most

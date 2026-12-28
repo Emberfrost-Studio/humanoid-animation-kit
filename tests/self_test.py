@@ -115,6 +115,10 @@ if wanted("heavy"):
     run("a hand behind the shoulder keeps its elbow's side", python, "-B", "-c", raised + "assert not bad((-41, 19, 5), (-29, 12, -14)) and not bad((-41, 18, 15), (-37, 39, 3)) and bad((-2, 8, 18), (-29, 12, -14))")
     spoil = f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak.checks import empty_grips as e; from hak.clip import Clip; from hak.body import Rig; rig = Rig({rig!r}); c = Clip.load({o('heavy.npz')!r}); p = c.props['sword']; assert not e(c, rig); good = p['at'].copy(); "
     run("a handle outside the fist is seen", python, "-B", "-c", spoil + "p['at'] = good - c.own('r')[:, :, 2] * 2.4; assert any(x[0] == 'r' and 'through' in x[2] for x in e(c, rig)); p['at'] = good + c.own('r')[:, :, 2] * 2.4; assert any(x[0] == 'r' and 'away' in x[2] for x in e(c, rig))")
+    if run("the way back to a guard", python, script("tests", "way_back.py"), o("heavy.npz"), o("guard.npz")):
+        back = [python, script("scripts", "tools", "check.py"), o("heavy.npz"), "--rig", rig, "--back", o("guard.npz"), "--back-at", "1.4-1.5"]
+        run("an arm that snaps on the way is seen", *back, must_fail=True)
+        run("both hands meeting, it is clean", *back, "--meet")
 if wanted("combo") and wanted("heavy"):
     run("every fault of a blow is seen", python, script("tests", "blows.py"), rig, o("combo.npz"), o("heavy.npz"))
     run("a run-out only gets slower", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); import numpy as np; from hak.curves import clock, run_out, RATE; d = run_out(clock(1, 2.3), 1.05, 2.15, 4.2, 26.); v = np.diff(d) * RATE; assert abs(d[-1] - 4.2) < 1e-6 and v.max() < 26.1 and (np.diff(v[7:]) < 1e-6).all()")

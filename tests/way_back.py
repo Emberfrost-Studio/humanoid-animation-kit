@@ -1,0 +1,30 @@
+"""way_back.py <heavy.npz> <guard.npz to write>: the raised hold of the heavy blow as the guard he goes back to. From just after the hit one arm alone cannot follow the haft; both hands meeting can. The checker is run on the same guard afterwards."""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from hak import blends                                         # noqa: E402
+from hak.clip import Clip                                      # noqa: E402
+
+c, g, f = Clip.load(sys.argv[1]), Clip(), 27
+g.__dict__.update(c.__dict__)
+g.A, g.at, g.down, g.events, g.fingers = c.A[f:f + 1], c.at[f:f + 1], {}, {}, {b: v[f:f + 1] for b, v in c.fingers.items()}
+g.props = {n: {**p, "at": p["at"][f:f + 1], "R": p["R"][f:f + 1]} for n, p in c.props.items()}
+g.save(sys.argv[2])
+alone, both = (blends.way_back(c, g, "sword", 45, meet=m) for m in (False, True))
+a, b = blends.worst(alone), blends.worst(both)
+wrong = lambda w: [n for n, (v, most) in w.items() if most is not None and v > most]
+assert len(wrong(a)) == 4 and not wrong(b), (a, b)
+for way in (alone, both):                                      # nothing jumps where the blend begins and ends, and no arm changes its length
+    for i, x, k in ((0, c, 45), (-1, g, 0)):
+        for s in "lr":
+            for n, part in (("elbow", "forearm"), ("hand", "hand")):
+                q = x.axes("chest")[k].T @ (x.place(f"{part}_{s}")[k] - x.place(f"clavicle_{s}")[k])
+                assert np.linalg.norm(way[f"{n}_{s}"][i] - q - (x.axes("chest")[k].T @ (x.place(f"clavicle_{s}")[k] - x.place("chest")[k]))) < .6, (n, s, i)
+    for s in "lr":
+        long = np.linalg.norm(way[f"hand_{s}"] - way[f"elbow_{s}"], axis=1)
+        assert np.ptp(long) < .1, long
+assert both["off"].max() < .1 and alone["off"].max() > 1
+print("one arm alone", {n: round(float(v), 1) for n, (v, _) in a.items()}, "\nboth", {n: round(float(v), 1) for n, (v, _) in b.items()})
