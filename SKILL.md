@@ -5,7 +5,9 @@ description: Write, check, export and review motion for any humanoid rig from co
 
 # Humanoid animation kit
 
-You write motion as a small Python file: feet, weight, trunk, and what the hands must do and when. The library works out balance, hips, knees and arms inside human joint limits. Blender puts the result on the character, exports it and takes pictures. No motion capture, no ready-made clips.
+The goal is help with any humanoid animation: new motion, or a finished clip or recording to check, mend or move to another body (`read_clip.py`, below).
+
+New motion is a small Python file: feet, weight, trunk, and what the hands must do and when. The library works out balance, hips, knees and arms inside human joint limits. Blender puts the result on the character, exports it and takes pictures.
 
 You need Blender (made with 5.2) and Python with numpy (Blender brings one: `<blender>/<version>/python/bin/python`). ffmpeg only for video. Everything runs without a window. Below, `blender` and `python` mean those two.
 
