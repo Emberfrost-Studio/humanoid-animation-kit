@@ -137,6 +137,12 @@ if wanted("combo") and wanted("heavy"):
         run("a blade back over the view is seen", *view, must_fail=True)
         run("home by a low pose, it is clean", *view, "--home", "--low", ".86")
     run("a run-out only gets slower", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); import numpy as np; from hak.curves import clock, run_out, RATE; d = run_out(clock(1, 2.3), 1.05, 2.15, 4.2, 26.); v = np.diff(d) * RATE; assert abs(d[-1] - 4.2) < 1e-6 and v.max() < 26.1 and (np.diff(v[7:]) < 1e-6).all()")
+if wanted("walk") and wanted("combo"):
+    play = [python, script("scripts", "tools", "sequence.py"), "--rig", rig]
+    together([("clips played in a row add nothing", python, script("tests", "sequences.py"), o("walk_brisk.npz"), o("walk.npz"), o("combo.npz")),
+              ("walks that change pace in step are clean", *play, o("walk.npz"), o("walk_brisk.npz"), o("walk.npz"))])
+    run("a walk joined half a step off is seen", *play, o("walk.npz"), o("walk.npz") + "@.6-1.8", must_fail=True)
+    run("a swing cut short is seen", *play, o("combo.npz") + "@0-1.2", o("walk.npz"), must_fail=True)
 if wanted("combo"):
     run("a blade without weight is seen", python, script("scripts", "tools", "check.py"), script("tests", "weightless_combo.npz"), "--rig", rig, must_fail=True)
     run("an elbow that pops on the way back is seen", python, script("scripts", "tools", "check.py"), script("tests", "popping_return.npz"), "--rig", rig, must_fail=True)

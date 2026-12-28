@@ -23,6 +23,7 @@ A person's middle numbers in it: sole to ankle about 8, hip joints 78 over the a
 | `ragdoll` | `Ragdoll(rig, mass)`: `.start(pose, before, dt)`, `.hold(part, rest_point, to)`, `.let_go()`, `.beside(lines)`, `.run(dt, goal, tone)`; `shape`, `shapes`, `Played(...).save` |
 | `clip` | `Clip.load(path)`: `.t`, `.place(part)`, `.axes(part)`, `.events`, `.props`, `.repeated(n)` |
 | `blends` | `way_back(clip, idle, weapon, frame, seconds, nearer=, meet=, let_go=)`: what a game makes between two clips, and what it does to the arms; `worst(way)`; `regrip(...)`: is it a change of grip; `home(...)`, `HOME`, `course(...)`: the way home of a swing that hit nothing, seen by the player; `hand_over(...)`: is the next action there before its window opens |
+| `sequence` | `chain([(clip, from, to, fade), ...])`: several clips in a row as a game plays them, one clip and the places where they meet; `over(...)`: a swing of the upper body on top; `joins(clip, places)`: what each join does wrong; `tools/sequence.py` prints it |
 | `checks` | what `check.py` prints, as functions |
 
 Part names: pelvis, spine_1.., neck_1.., head, and with `_l` or `_r`: clavicle, upperarm, forearm, hand, thigh, calf, foot, toe.

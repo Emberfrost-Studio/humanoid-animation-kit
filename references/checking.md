@@ -73,6 +73,19 @@ People obey them. Monsters may break them, on purpose.
 
 These checks see one frame or one joint. **They do not see weight and calm over seconds.** A frantic arm, a floating blow and a mace parried like a feather all passed.
 
+## 1a. Several clips in a row
+Two clips can both be clean and the body still snap where they meet: nobody wrote the blend between them. Play them as the game does:
+
+`python scripts/tools/sequence.py idle.npz@0-1 walk.npz@0-2.4 swing.npz walk.npz --fades .2,.15,.3 --rig rig.json --out whole.npz`
+
+- `@from-to`: the seconds of a clip that play before the next blends in. Take the game's own blend times, and the moments where a player really can cut in: early, late, in the middle of a step.
+- `--over swing.npz@.3-1.6=2.0`: a swing of the upper body over walking legs, from second 2 on. `--freeze`: the game stops the old clip first. `--soft`: a blend that starts and stops gently; engines blend evenly unless told otherwise, and an even blend pushes a far-off hand to full speed within one frame.
+- It counts only what the join adds; a runner's hard landing is his own. It fails a jolt (hips .5 cm, head .8, limbs 1.5, a weapon's tip 3, more than either clip has there), a joint that brakes and goes on, a foot sliding over 7 cm while both clips have it planted, a limb in the body, a foot under the floor.
+- **The limits lie between joins measured as good and as bad** (a walk into a brisker one in step: hands .5 cm, feet 6; half a step off: feet 4.5 cm of jolt, 46 of slide). No director has judged them yet: when one does, move them.
+- Cures, in this order: another moment to leave or enter, where feet and hands already agree; the next clip starting in the stance the last one ends in; a longer or gentler blend. A blend never cures feet that stand elsewhere: it only slides them slowly.
+- It turns joints straight from pose to pose, and carries the hips by the blended speed. Not in it: a second hand put back on the handle (`check.py --back`), foot planting by the game, blend trees that change speed, a body that has turned round between two clips. **So the last look is still in the engine.**
+- `--out` writes the whole as one clip: bake it and look at the joins from two sides.
+
 ## 1b. Hands against legs and clothes
 `blender -b baked.blend --python scripts/blender/touch.py -- --rig rig.json --need 3 [--shape defaultHeavy=1] [--around]`
 The real meshes, every frame: how near hands and forearms come to the body and what it wears, when, and to which bone. Under 0 is inside, and the number is how far the hand must go out to be free. For every clip with a hand near the body: walks, runs, idles, sheathing. **Arms before the chest or over the shoulder (blows, two-handed grips): add `--around`.** Without it everything is measured from his side, and a forearm in front of the ribs counts as 15 cm inside them. **Bake the clip on the bulkiest clothes it will be worn with, too.** A calm walk had passed every number and two looks at the sheets with a thumb 4.6 cm in the thigh; a person saw it at once in the engine. Then look: `render.py --close .75 --views front,back_quarter`.
