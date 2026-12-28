@@ -107,6 +107,11 @@ if wanted("walk"):
     blender("bake it", "bake.py", "--out", o("near.blend"), "--actor", f"{box},{rig},{o('near.npz')}")
     blender("a hand in the thigh is seen", "touch.py", "--rig", rig, "--need", "0", "--every", "3", on=o("near.blend"), must_fail=True)
     blender("from every side as well", "touch.py", "--rig", rig, "--need", "0", "--every", "3", "--around", on=o("near.blend"), must_fail=True)
+slow = [j for part, j in (("blows", ("every fault of a blow is seen", python, script("tests", "blows.py"), rig, o("combo.npz"), o("heavy.npz"))),
+                         ("throw", ("a body dropped 1 m", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak import body, ragdoll; ragdoll.self_test(body.Rig({rig!r}))")),
+                         ("throw", ("write throw", python, script("examples", "throw", "throw.py"), rig, rig, o("throw_attacker.npz"), o("throw_victim.npz"))),
+                         ("duel", ("write duel", python, script("examples", "duel", "duel.py"), rig, script("examples", "duel", "axe_fighter.npz"), o("swordsman.npz")))) if (wanted("combo") and wanted("heavy") if part == "blows" else wanted(part))]
+good = {j[0] for j, fine in zip(slow, together(slow)) if fine}
 if wanted("heavy"):
     look = f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak.checks import inward_elbows as e; from hak.clip import Clip; bad = lambda p: any(w for *_, w in e(Clip.load(p)).values()); "
     run("an elbow that folds in is seen", python, "-B", "-c", look + f"assert bad({script('tests', 'inward_elbow.npz')!r}) and not bad({o('heavy.npz')!r})")
@@ -115,7 +120,8 @@ if wanted("heavy"):
     run("a hand behind the shoulder keeps its elbow's side", python, "-B", "-c", raised + "assert not bad((-41, 19, 5), (-29, 12, -14)) and not bad((-41, 18, 15), (-37, 39, 3)) and bad((-2, 8, 18), (-29, 12, -14))")
     spoil = f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak.checks import empty_grips as e; from hak.clip import Clip; from hak.body import Rig; rig = Rig({rig!r}); c = Clip.load({o('heavy.npz')!r}); p = c.props['sword']; assert not e(c, rig); good = p['at'].copy(); "
     run("a handle outside the fist is seen", python, "-B", "-c", spoil + "p['at'] = good - c.own('r')[:, :, 2] * 2.4; assert any(x[0] == 'r' and 'through' in x[2] for x in e(c, rig)); p['at'] = good + c.own('r')[:, :, 2] * 2.4; assert any(x[0] == 'r' and 'away' in x[2] for x in e(c, rig))")
-    if run("the way back to a guard", python, script("tests", "way_back.py"), o("heavy.npz"), o("guard.npz"), o("regrip.npz")):
+if wanted("combo") and wanted("heavy"):
+    if run("the way back to a guard", python, script("tests", "way_back.py"), o("heavy.npz"), o("guard.npz"), o("regrip.npz"), o("combo.npz"), o("side.npz")):
         back = [python, script("scripts", "tools", "check.py"), o("heavy.npz"), "--rig", rig, "--back", o("guard.npz"), "--back-at", "1.4-1.5"]
         run("an arm that snaps on the way is seen", *back, must_fail=True)
         run("both hands meeting, it is clean", *back, "--meet")
@@ -124,8 +130,9 @@ if wanted("heavy"):
         back[back.index(o("guard.npz"))] = o("regrip.npz")
         run("a change of grip is seen", *back, must_fail=True)
         run("the hand let go, it is clean", *back, "--let-go")
-if wanted("combo") and wanted("heavy"):
-    run("every fault of a blow is seen", python, script("tests", "blows.py"), rig, o("combo.npz"), o("heavy.npz"))
+        view = [python, script("scripts", "tools", "check.py"), o("combo.npz"), "--rig", rig, "--back", o("side.npz"), "--back-at", "1.65", "--eye", ".02,.07"]
+        run("a blade back over the view is seen", *view, must_fail=True)
+        run("home by a low pose, it is clean", *view, "--home", "--low", ".86")
     run("a run-out only gets slower", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); import numpy as np; from hak.curves import clock, run_out, RATE; d = run_out(clock(1, 2.3), 1.05, 2.15, 4.2, 26.); v = np.diff(d) * RATE; assert abs(d[-1] - 4.2) < 1e-6 and v.max() < 26.1 and (np.diff(v[7:]) < 1e-6).all()")
 if wanted("combo"):
     blender("read a finished animation back", "read_clip.py", o("combo.fbx"), rig, o("back.npz"))
@@ -133,12 +140,10 @@ if wanted("combo"):
     blender("an arm before the ribs is free", "touch.py", "--rig", rig, "--need", "0", "--every", "4", "--around", on=o("combo.blend"))
     blender("grip", "grip_check.py", out, "--rig", rig, "--prop", "sword", "--hand", "r", "--frame", "40", on=o("combo.blend"))
     blender("pictures", "render.py", out, "--rig", rig, "--name", "combo", "--views", "side,front,hand_r,feet,eyes", "--every", "10", "--size", "200", on=o("combo.blend"))
-if wanted("throw"):
-    run("a body dropped 1 m", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak import body, ragdoll; ragdoll.self_test(body.Rig({rig!r}))")
-if wanted("throw") and run("write throw", python, script("examples", "throw", "throw.py"), rig, rig, o("throw_attacker.npz"), o("throw_victim.npz")):
+if "write throw" in good:
     run("check attacker", python, script("scripts", "tools", "check.py"), o("throw_attacker.npz"), "--rig", rig, "--partner", o("throw_victim.npz"))
     run("check victim", python, script("scripts", "tools", "check.py"), o("throw_victim.npz"), "--rig", rig, "--hit", ".6-4.2")
-if wanted("duel") and run("write duel", python, script("examples", "duel", "duel.py"), rig, script("examples", "duel", "axe_fighter.npz"), o("swordsman.npz")):
+if "write duel" in good:
     run("check swordsman", python, script("scripts", "tools", "check.py"), o("swordsman.npz"), "--rig", rig, "--hit", "1.02-1.22,1.9-2.3,3.8-5.2", "--partner", script("examples", "duel", "axe_fighter.npz"))
 if wanted("film"):
     together([("check " + os.path.basename(f)[:-4], python, script("scripts", "tools", "check.py"), f, "--rig", rig, *(("--hit", "4.75-5") if "axe_to_shoulder" in f else ())) for f in sorted(glob.glob(script("examples", "film", "*.npz")))])      # the haft lands on his shoulder

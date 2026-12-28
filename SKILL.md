@@ -60,7 +60,7 @@ blender -b --factory-startup out/clip.blend --python scripts/blender/render.py -
 - [ ] For a blow: peak 5-7 times the wind-up; hand, chest and weapon peak together at the hit; after it the weapon only gets slower, and no hold is frozen.
 - [ ] You looked at four sides or more, every frame of contacts and landings, and hands and feet close up.
 - [ ] Held things are really held (`grip_check.py`): fingers closed round them, and no raised fist with nothing in it.
-- [ ] A weapon in both hands: the way back to the idle was checked from every place a swing can stop (`check.py --back`).
+- [ ] A weapon in both hands: the way back to the idle was checked from every place a swing can stop (`check.py --back`; in first person with `--eye` too).
 - [ ] Every arm was followed by itself through the whole clip, the idle one first: elbow below and beside the shoulder, not in front of the breastbone or out like a wing.
 - [ ] You looked at it from the camera it will be seen by.
 - [ ] A second agent who did not make it has looked; if it replaces a clip, blind, old against new; a win there is not a pass (`references/review.md`).

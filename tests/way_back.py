@@ -1,4 +1,4 @@
-"""way_back.py <heavy.npz> <guard.npz to write> <second guard to write>: the raised hold of the heavy blow as the guard he goes back to. From just after the hit one arm alone cannot follow the haft; both hands meeting can. The checker is run on the same guard afterwards."""
+"""way_back.py <heavy.npz> <guard.npz to write> <second guard to write> <combo.npz> <third guard to write>: the raised hold of the heavy blow as the guard he goes back to. From just after the hit one arm alone cannot follow the haft; both hands meeting can. The checker is run on the same guard afterwards."""
 import sys
 from pathlib import Path
 
@@ -61,3 +61,34 @@ still.props = {n: {**p, "at": np.repeat(p["at"][:1], len(c), axis=0), "R": np.re
 with np.errstate(all="raise"):
     rows = checks.blows(still)
 assert rows and all(np.isfinite(v) for _, row in rows for v in row.values()), rows
+
+# a swing that hit nothing: stopped and faded, the blade comes back over the middle of the view; by a low pose it stays on its side. And a stopped tip is told from a drifting one
+combo, side = Clip.load(sys.argv[4]), Clip()
+k = round(1.12 * combo.fps)
+side.__dict__.update(combo.__dict__)
+side.A, side.at, side.down, side.events, side.fingers = combo.A[k:k + 1], combo.at[k:k + 1], {}, {}, {b: v[k:k + 1] for b, v in combo.fingers.items()}
+side.props = {n: {**p, "at": p["at"][k:k + 1], "R": p["R"][k:k + 1]} for n, p in combo.props.items()}
+side.save(sys.argv[5])
+end = round(1.65 * combo.fps)
+plain, low = (blends.home(combo, side, "sword", end, **how) for how in ({}, dict(blends.HOME, low=.86)))
+assert plain[0] < 15 and low[0] > 30 and low[1] > 100 and low[2] > 10, (plain, low)
+held = Clip()
+held.__dict__.update(combo.__dict__)
+stop = np.minimum(np.arange(len(combo)), end)
+held.A, held.at = combo.A[stop], combo.at[stop]
+held.props = {n: {**p, "at": p["at"][stop], "R": p["R"][stop]} for n, p in combo.props.items()}
+assert blends.home(held, side, "sword", end + 20)[2] < 1
+on, by, w = blends.course(54, .9, **blends.HOME)
+assert on[0] == w[0] == 0 and .099 < on[-1] < .1 and w[-1] == 1 and not by.any() and w[6] < 6 / 54 / 2, "drifts, then goes home late"
+print("home, plain and by a low pose", [round(x) for x in plain], [round(x) for x in low])
+
+# a new cut out of the hang has the arms to itself before it can hit, however fast it is played and whenever it was pressed
+opens = combo.events["window 1 opens"]
+for late in (1.6, 1.8, 2.0):
+    f = round(late * combo.fps)
+    ready = blends.hand_over(combo, f, combo, opens, "sword", opens * .8)
+    assert max(x for x, _ in ready.values()) < .01, ready
+    fixed = blends.hand_over(combo, f, combo, opens, "sword", opens * .8, scales=False)
+    soft = blends.hand_over(combo, f, combo, opens, "sword", opens * 1.5)
+    assert fixed[1.][0] < .01 and fixed[2.][0] > 10 and soft[1.][0] > 10, (fixed, soft)
+print("out of the hang, cm off as the window opens: ready", ready, "a time that does not shrink", fixed)
