@@ -130,6 +130,8 @@ if wanted("combo") and wanted("heavy"):
         back[back.index(o("guard.npz"))] = o("regrip.npz")
         run("a change of grip is seen", *back, must_fail=True)
         run("the hand let go, it is clean", *back, "--let-go")
+        if wanted("thrust"):
+            run("a part that was to stay is seen changed", python, script("scripts", "tools", "check.py"), o("combo.npz"), "--same", o("thrust.npz"), "--since", "1.2", must_fail=True)
         view = [python, script("scripts", "tools", "check.py"), o("combo.npz"), "--rig", rig, "--back", o("side.npz"), "--back-at", "1.65", "--eye", ".02,.07"]
         run("a blade back over the view is seen", *view, must_fail=True)
         run("home by a low pose, it is clean", *view, "--home", "--low", ".86")

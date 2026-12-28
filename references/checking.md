@@ -2,15 +2,16 @@
 
 Cheapest first: numbers (a second), sheets (seconds), moving pictures, the engine. **A clip that fails the numbers is not shown to anyone. A clip that passes them is not good yet.**
 
-**Judge a clip at the speed it is played at**, before the first look and again whenever that speed changes. Ask the game for the seconds on screen; `--speed` is the clip's length divided by them.
+**Judge a clip at the speed it is played at**, before the first look and again whenever that speed changes. Ask the game for the seconds on screen; `--speed` is the clip's length divided by them. A clip the game stretches to different lengths (a cast of .5 to 2 s) is judged at the **shortest**: what was calm in the long one is four times as fast there, and a quick drop that turns into a quick rise pops.
 
 ## 1. Numbers
-`python scripts/tools/check.py clip.npz --rig rig.json [--walk] [--hit a-b] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper] [--speed 1.5] [--ends idle.npz] [--back idle.npz]`
+`python scripts/tools/check.py clip.npz --rig rig.json [--walk] [--hit a-b] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper] [--speed 1.5] [--ends idle.npz] [--same old.npz --since 1.2] [--back idle.npz]`
 
 - `--like`: a clip people approved. Joints then fail only where they go further than it does. A game's blow may bend a wrist more than a real one, but there is a point where it looks insane, and an approved clip says where.
 - `--eye ahead,up`: the game's camera in metres from the head bone. Prints each blow's way across the player's screen.
 - `--upper`: the clip owns chest and arms only; legs and hips are not judged.
 - `--speed`: how many times faster the game plays the clip. A draw 1.1 s long that plays in .47 s is 2.34 times as fast as the file says; judge it, and write `--hit`, in the player's time. The faster it plays, the earlier a hand that joins a grip must set off: a sword draw clean at 1.1 s popped at .8 s until the left hand's way began at 36% of the path instead of 45%.
+- `--same old.npz --since 1.2`: **when only a part of an approved clip changes.** Join the new part to the old with the same place and the same speed, and keep the old frames after the join as they are, to the bit. A new ending of a rise looked fine and shrank the small kick back, which plays those frames backward; no other check could see it.
 - `--ends idle.npz`: the clip that follows. A draw or a change of stance does not come back to its first pose; its last one, weapon included, must be the first of the next clip within 2 cm and 5 degrees.
 - `--back idle.npz --back-at 1.2,2.4-2.9 [--back-seconds .9] [--nearer 155 | --meet | --let-go] [--home [--low 2.5]]`: **every two-handed weapon**, at each place its swing can end or be stopped (chain points, a block, a wall). The way back to the idle is no clip: the game blends every bone and then puts the second hand back on the handle. Every clip passed, and the player saw the elbow pop on each return. `--nearer`, `--meet` and `--let-go` calculate the three cures (which one: swings-and-combos.md); `--meet` calculates the one for a hand that slides far (swings-and-combos.md).
 - **A clip made elsewhere**: `blender -b --factory-startup --python scripts/blender/read_clip.py -- attack.fbx rigs/hero.json out/attack.npz --event "hit 1=1.05" --held sword,weapon_r,r,+y,+z,78,14` makes a clip of any animation on your skeleton (.fbx, .glb, .blend). Every old clip can be checked, and be the measure for `--like`.

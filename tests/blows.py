@@ -89,6 +89,18 @@ assert max(checks.seam(combo, rest)) < .1 and checks.seam(heavy, rest)[0] > 5, "
 rest.props[next(iter(rest.props))]["at"] += 4
 assert checks.seam(combo, rest)[0] > 4, "a weapon that lies elsewhere counts"
 
+# only the first second was to change: what lies after it is told apart, also when the clip got longer
+part = frames(combo, [0] * 5 + list(range(len(combo))))
+part.at[:40, part.parts.index("hand_l")] += 3
+assert max(checks.changed(part, combo, 1.)[:2]) < .1 and checks.changed(part, combo, .3)[0] > 2.9, "the part before the join may differ"
+part.at[90:95, part.parts.index("hand_l")] += [.5, 0, 0]
+cm, _, s, what = checks.changed(part, combo, 1.)
+assert .4 < cm < .6 and what == "hand_l" and 1.49 < s < 1.59, (cm, s, what)
+part = copy.deepcopy(combo)
+bone = next(iter(part.fingers))
+part.fingers[bone] = np.roll(part.fingers[bone], 1, axis=-1)
+assert checks.changed(part, combo, 1.)[1] > 1, "fingers count"
+
 # a level cut that wobbles on the player's screen
 bent = copy.deepcopy(combo)
 name = next(iter(bent.props))

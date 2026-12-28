@@ -524,6 +524,22 @@ def seam(c, other=None, leave=()):
     return float(np.linalg.norm(P - Z, axis=1).max()), float(np.degrees(np.arccos(np.clip((np.trace(q, axis1=1, axis2=2) - 1) / 2, -1, 1))).max())
 
 
+def changed(c, old, since):
+    """From `since` seconds of c to its end against the same number of last frames of the clip it was made from: (cm, degrees, second of the worst place, what). For a clip of which only the part before that was to change."""
+    n = len(c) - round(since * c.fps)
+    if c.fps != old.fps or not 0 < n <= min(len(c), len(old)):
+        raise ValueError(f"nothing to compare: {n} frames from {since} s on, {len(old)} in the old clip, {c.fps} and {old.fps} frames a second")
+    if set(c.parts) != set(old.parts) or set(c.props) != set(old.props) or set(c.fingers) != set(old.fingers):
+        raise ValueError("the two clips do not have the same parts, props and fingers")
+    turn = lambda A, B: np.degrees(np.arccos(np.clip((np.einsum("nij,nij->n", A, B) - 1) / 2, -1, 1)))
+    rows = [(np.linalg.norm(c.place(p)[-n:] - old.place(p)[-n:], axis=1), turn(c.axes(p)[-n:], old.axes(p)[-n:]), p) for p in c.parts]
+    rows += [(np.linalg.norm(p["at"][-n:] - old.props[k]["at"][-n:], axis=1), turn(p["R"][-n:], old.props[k]["R"][-n:]), k) for k, p in c.props.items()]
+    rows += [(np.zeros(n), 2 * np.degrees(np.arccos(np.clip(abs((v[-n:] * old.fingers[b][-n:]).sum(-1)), 0, 1))).reshape(n, -1).max(1), b) for b, v in c.fingers.items()]
+    cm, deg, what = max(rows, key=lambda r: max(r[0].max() / .1, r[1].max() / .5))
+    i = int(np.argmax(np.maximum(cm / .1, deg / .5)))
+    return float(max(r[0].max() for r in rows)), float(max(r[1].max() for r in rows)), (len(c) - n + i) / c.fps, what
+
+
 USUAL = {"thigh ahead": (20, 16, 8, -2, -12, -20, -15, 2, 16, 22), "knee bent": (4, 17, 16, 9, 6, 11, 36, 60, 45, 12), "ankle, toes up": (0, -4, 3, 6, 9, 7, -16, -8, 0, 1)}
 
 

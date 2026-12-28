@@ -1,6 +1,6 @@
 """Prints everything hak/checks.py can say about clips, and fails (exit code 1) when something is beyond a real body.
 
-    python check.py clip.npz [more.npz] [--rig rig.json] [--walk] [--hit .55-.70] [--every] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper] [--speed 1.5] [--ends idle.npz] [--aimed] [--back idle.npz [--back-at 1.2,2.4-2.9] [--back-seconds .9] [--meet | --let-go | --nearer 155] [--home [--low 2.5]]]
+    python check.py clip.npz [more.npz] [--rig rig.json] [--walk] [--hit .55-.70] [--every] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper] [--speed 1.5] [--ends idle.npz] [--same old.npz --since 1.2] [--aimed] [--back idle.npz [--back-at 1.2,2.4-2.9] [--back-seconds .9] [--meet | --let-go | --nearer 155] [--home [--low 2.5]]]
 Any Python 3.10+ with numpy; Blender brings one: <blender>/<version>/python/bin/python. --hit: a time in which he is thrown about, or several (1.0-1.2,2.8-4); joints may be whipped faster then, and points may jump.
 --partner: a second person in the same space: how near the two bodies come (under 0 they are inside each other).
 --like: a clip people approved: joints fail only where they go further than it does. For a game's blows, whose wrists may do more than real ones.
@@ -9,6 +9,7 @@ Any Python 3.10+ with numpy; Blender brings one: <blender>/<version>/python/bin/
 --speed: how many times faster the game plays it. Frames, speeds, times and --hit are then the player's.
 --aimed: a walk for a game that holds chest and head to where the player aims. Then a chest that never turns is no fault, and hips turned far under it are named as known. Without it the upper body is free, and must live.
 --ends: the clip that follows, an idle after a draw: the last pose must be its first.
+--same, --since: the clip this one was made from, and the second from which on nothing was to change (both counted back from their ends, in the file's own time): fails over .1 cm or half a degree.
 --back: for a weapon in both hands: the idle the game blends to when the swing ends or is stopped. That way is no clip, so nothing else here sees it. --back-at: the seconds, or stretches, where it may end (chain points, a block, a wall); without it the last frame.
 --back-seconds: how long the game blends. --meet: the game lets both hands go to the handle (blends.way_back), not the second one alone. --let-go: the game takes the second hand off the handle for this blend. --nearer: the game never lets the second arm open past so many degrees; the leading hand brings the handle nearer. --home: the swing drifts on and goes home late (blends.HOME) instead of a stopped pose faded evenly; --low: by the pose at that second first. With --eye the way back is also judged as a swing that hit nothing: not for one a wall or a block stopped, which bounces. --lead: the hand the weapon is fastened to, if it is not the clip's."""
 import argparse
@@ -98,7 +99,7 @@ def ways_back(c, rig, args):
 
 def main():
     ap = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter, description=__doc__)
-    ap.add_argument("clips", nargs="+"), ap.add_argument("--back"), ap.add_argument("--back-at"), ap.add_argument("--back-seconds", type=float, default=.9), ap.add_argument("--meet", action="store_true"), ap.add_argument("--let-go", action="store_true"), ap.add_argument("--nearer", type=float), ap.add_argument("--home", action="store_true"), ap.add_argument("--low", type=float), ap.add_argument("--lead", choices="lr"), ap.add_argument("--rig"), ap.add_argument("--walk", action="store_true"), ap.add_argument("--hit"), ap.add_argument("--every", action="store_true"), ap.add_argument("--partner"), ap.add_argument("--like"), ap.add_argument("--eye"), ap.add_argument("--upper", action="store_true"), ap.add_argument("--aimed", action="store_true"), ap.add_argument("--speed", type=float, default=1.), ap.add_argument("--ends")
+    ap.add_argument("clips", nargs="+"), ap.add_argument("--same"), ap.add_argument("--since", type=float, default=0.), ap.add_argument("--back"), ap.add_argument("--back-at"), ap.add_argument("--back-seconds", type=float, default=.9), ap.add_argument("--meet", action="store_true"), ap.add_argument("--let-go", action="store_true"), ap.add_argument("--nearer", type=float), ap.add_argument("--home", action="store_true"), ap.add_argument("--low", type=float), ap.add_argument("--lead", choices="lr"), ap.add_argument("--rig"), ap.add_argument("--walk", action="store_true"), ap.add_argument("--hit"), ap.add_argument("--every", action="store_true"), ap.add_argument("--partner"), ap.add_argument("--like"), ap.add_argument("--eye"), ap.add_argument("--upper", action="store_true"), ap.add_argument("--aimed", action="store_true"), ap.add_argument("--speed", type=float, default=1.), ap.add_argument("--ends")
     args = ap.parse_args()
     rig, bad, explain = Rig(args.rig) if args.rig else None, 0, []
     like = checks.furthest(Clip.load(args.like)) if args.like else None
@@ -208,6 +209,11 @@ def main():
             still = np.linalg.norm(c.at[-1] - c.at[-2], axis=-1).max() * c.fps if len(c) > 1 else 0
             if still > 60:
                 explain.append(f"something still moves at {still / 100:.1f} m/s on the last frame")
+        if args.same:
+            cm, deg, s, what = checks.changed(Clip.load(path), Clip.load(args.same), args.since)
+            other = cm > .1 or deg > .5
+            bad += other
+            print(f"  {'!! ' * other}from {args.since:.2f} s on against {Path(args.same).name}: {cm:.2f} cm, {deg:.1f} degrees apart at most" + (f", worst {what} at {s:.2f} s: this part was to stay as it was" if other else ""))
         if args.back:
             bad += ways_back(c, rig, args)
         if args.walk or c.loop and np.linalg.norm((c.place("pelvis")[-1] - c.place("pelvis")[0])[[0, 2]]) > 30:      # a loop that travels is a walk or a run, said or not
