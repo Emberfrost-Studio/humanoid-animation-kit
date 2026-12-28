@@ -107,7 +107,7 @@ if wanted("walk"):
     blender("bake it", "bake.py", "--out", o("near.blend"), "--actor", f"{box},{rig},{o('near.npz')}")
     blender("a hand in the thigh is seen", "touch.py", "--rig", rig, "--need", "0", "--every", "3", on=o("near.blend"), must_fail=True)
     blender("from every side as well", "touch.py", "--rig", rig, "--need", "0", "--every", "3", "--around", on=o("near.blend"), must_fail=True)
-slow = [j for part, j in (("blows", ("every fault of a blow is seen", python, script("tests", "blows.py"), rig, o("combo.npz"), o("heavy.npz"))),
+slow = [j for part, j in (("blows", ("every fault of a blow is seen", python, script("tests", "blows.py"), rig, script("tests", "weightless_combo.npz"), o("heavy.npz"))),
                          ("throw", ("a body dropped 1 m", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak import body, ragdoll; ragdoll.self_test(body.Rig({rig!r}))")),
                          ("throw", ("write throw", python, script("examples", "throw", "throw.py"), rig, rig, o("throw_attacker.npz"), o("throw_victim.npz"))),
                          ("duel", ("write duel", python, script("examples", "duel", "duel.py"), rig, script("examples", "duel", "axe_fighter.npz"), o("swordsman.npz")))) if (wanted("combo") and wanted("heavy") if part == "blows" else wanted(part))]
@@ -121,7 +121,7 @@ if wanted("heavy"):
     spoil = f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak.checks import empty_grips as e; from hak.clip import Clip; from hak.body import Rig; rig = Rig({rig!r}); c = Clip.load({o('heavy.npz')!r}); p = c.props['sword']; assert not e(c, rig); good = p['at'].copy(); "
     run("a handle outside the fist is seen", python, "-B", "-c", spoil + "p['at'] = good - c.own('r')[:, :, 2] * 2.4; assert any(x[0] == 'r' and 'through' in x[2] for x in e(c, rig)); p['at'] = good + c.own('r')[:, :, 2] * 2.4; assert any(x[0] == 'r' and 'away' in x[2] for x in e(c, rig))")
 if wanted("combo") and wanted("heavy"):
-    if run("the way back to a guard", python, script("tests", "way_back.py"), o("heavy.npz"), o("guard.npz"), o("regrip.npz"), o("combo.npz"), o("side.npz")):
+    if run("the way back to a guard", python, script("tests", "way_back.py"), o("heavy.npz"), o("guard.npz"), o("regrip.npz"), script("tests", "weightless_combo.npz"), o("side.npz")):
         back = [python, script("scripts", "tools", "check.py"), o("heavy.npz"), "--rig", rig, "--back", o("guard.npz"), "--back-at", "1.4-1.5"]
         run("an arm that snaps on the way is seen", *back, must_fail=True)
         run("both hands meeting, it is clean", *back, "--meet")
@@ -131,12 +131,14 @@ if wanted("combo") and wanted("heavy"):
         run("a change of grip is seen", *back, must_fail=True)
         run("the hand let go, it is clean", *back, "--let-go")
         if wanted("thrust"):
-            run("a part that was to stay is seen changed", python, script("scripts", "tools", "check.py"), o("combo.npz"), "--same", o("thrust.npz"), "--since", "1.2", must_fail=True)
-        view = [python, script("scripts", "tools", "check.py"), o("combo.npz"), "--rig", rig, "--back", o("side.npz"), "--back-at", "1.65", "--eye", ".02,.07"]
+            run("a part that was to stay is seen changed", python, script("scripts", "tools", "check.py"), script("tests", "weightless_combo.npz"), "--same", o("thrust.npz"), "--since", "1.2", must_fail=True)
+        run("the old combo as a plain motion", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); from hak.clip import Clip; c = Clip.load({script('tests', 'weightless_combo.npz')!r}); c.events = {{}}; c.save({o('plain.npz')!r})")
+        view = [python, script("scripts", "tools", "check.py"), o("plain.npz"), "--rig", rig, "--back", o("side.npz"), "--back-at", "1.65", "--eye", ".02,.07"]
         run("a blade back over the view is seen", *view, must_fail=True)
         run("home by a low pose, it is clean", *view, "--home", "--low", ".86")
     run("a run-out only gets slower", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); import numpy as np; from hak.curves import clock, run_out, RATE; d = run_out(clock(1, 2.3), 1.05, 2.15, 4.2, 26.); v = np.diff(d) * RATE; assert abs(d[-1] - 4.2) < 1e-6 and v.max() < 26.1 and (np.diff(v[7:]) < 1e-6).all()")
 if wanted("combo"):
+    run("a blade without weight is seen", python, script("scripts", "tools", "check.py"), script("tests", "weightless_combo.npz"), "--rig", rig, must_fail=True)
     blender("read a finished animation back", "read_clip.py", o("combo.fbx"), rig, o("back.npz"))
     run("it is the same clip", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); import numpy as np; from hak.clip import Clip; a, b = Clip.load({o('combo.npz')!r}), Clip.load({o('back.npz')!r}); assert len(a) == len(b) and a.fps == b.fps and all(abs(a.place(q) - b.place(q)).max() < .5 for q in a.parts)")
     blender("an arm before the ribs is free", "touch.py", "--rig", rig, "--need", "0", "--every", "4", "--around", on=o("combo.blend"))

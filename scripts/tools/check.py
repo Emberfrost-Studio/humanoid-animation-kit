@@ -164,6 +164,10 @@ def main():
             if "of what its peak would do, %" in row and (row["of what its peak would do, %"] < 24 or row["at the hit still, % of its peak"] < 75):
                 bad += 1
                 explain.append(f"{n}: the weapon stops in the hit: let it go through its mark and stop within .15 s after it")
+            if row.get("weapon turns past it in 0.2 s, deg", 0) > 110:                 # a combo turned down as weightless: 127 and 132. Every blow people liked: 43 to 96
+                bad += 1
+                explain.append(f"{n}: the blade whips on round as if it had struck nothing")
+                print(f"  !! after {n} the weapon turns {row['weapon turns past it in 0.2 s, deg']:.0f} deg in .2 s: it has no weight. Let it bite: a third of its speed gone .05 s after the hit, and the run-out ends low in its own line, under 100 deg on")
             print(f"  {n}: " + ", ".join(f"{k} {v:.2f}" if abs(v) < 1 else f"{k} {v:.1f}" for k, v in row.items()))
         for a, b, rests in checks.restarts(c):
             bad += 1

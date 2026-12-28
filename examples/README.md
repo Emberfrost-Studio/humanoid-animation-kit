@@ -8,7 +8,7 @@ Each is one file that writes a `.npz` clip; the GIF beside it is that clip on th
 | `walk/stride.py` | a steady walk at any pace that loops, from its joints; `--speed --cycle --arms --lean --way`, `--aimed` for games that hold the chest to the aim | 0.6-1.5 |
 | `walk/walk.py` | a loop from footsteps; `--mood calm, brisk, heavy`, `--beat --stride --width --swing` | 1.2 |
 | `run/run.py` | a loop with real flight | .66 |
-| `sword_combo/sword_combo.py` | two cuts that chain, moving goals, sword in one hand, free arm | 2.8 |
+| `sword_combo/sword_combo.py` | two heavy cuts that chain, two hands, a rest, one hand lets go, a tall last pose | 5.8 |
 | `cut_thrust/cut_thrust.py` | a steep cut, then a lunging thrust, one-handed heavy sword; by an agent who knew only this kit | 3.6 |
 | `two_handed/heavy_blow.py` | both hands on one haft, body behind the blow, a long rest, he rises over his front foot and stands | 4.6 |
 | `draw/draw.py` | a sword drawn from the back, over the shoulder: the hand's way is searched, not written; the sword hangs on him until he takes it | 2.3 |
