@@ -139,6 +139,8 @@ if wanted("combo") and wanted("heavy"):
     run("a run-out only gets slower", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); import numpy as np; from hak.curves import clock, run_out, RATE; d = run_out(clock(1, 2.3), 1.05, 2.15, 4.2, 26.); v = np.diff(d) * RATE; assert abs(d[-1] - 4.2) < 1e-6 and v.max() < 26.1 and (np.diff(v[7:]) < 1e-6).all()")
 if wanted("combo"):
     run("a blade without weight is seen", python, script("scripts", "tools", "check.py"), script("tests", "weightless_combo.npz"), "--rig", rig, must_fail=True)
+    run("an elbow that pops on the way back is seen", python, script("scripts", "tools", "check.py"), script("tests", "popping_return.npz"), "--rig", rig, must_fail=True)
+    run("only the cut played faster", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); import numpy as np; from hak.clip import Clip; c = Clip.load({o('combo.npz')!r}); h = c.events['hit 1']; d = c.timed((h - .1, h, 2, .05)); lost = len(c) - len(d); assert 3 <= lost <= 10 and h - .2 < d.events['hit 1'] < h - .04; assert abs(d.at[0] - c.at[0]).max() < 1e-6 and abs(d.at[-1] - c.at[-1]).max() < .5; assert len(c.timed()) == len(c)")
     blender("read a finished animation back", "read_clip.py", o("combo.fbx"), rig, o("back.npz"))
     run("it is the same clip", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); import numpy as np; from hak.clip import Clip; a, b = Clip.load({o('combo.npz')!r}), Clip.load({o('back.npz')!r}); assert len(a) == len(b) and a.fps == b.fps and all(abs(a.place(q) - b.place(q)).max() < .5 for q in a.parts)")
     blender("an arm before the ribs is free", "touch.py", "--rig", rig, "--need", "0", "--every", "4", "--around", on=o("combo.blend"))

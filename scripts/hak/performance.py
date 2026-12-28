@@ -14,7 +14,7 @@ import numpy as np
 
 from . import hands
 from .arms import dot, norm
-from .body import Pose, about, frame, rx, ry, rz, turn
+from .body import Pose, about, between, frame, rx, ry, rz, turn
 from .clip import Clip
 from .curves import RATE, gauss
 from .flow import Arm, Goal, solve
@@ -125,6 +125,23 @@ class Performance:
         self.pair = how.get("both")
         self.solved = off["joints"]
         return off
+
+    def glide(self, s, start, stop, leave=None, lag=.05):
+        """Arm s goes from where it is at `start` to where it is at `stop` in one move: shoulder first, then elbow, then wrist, `lag` seconds apart, each joint speeding up once and slowing down once.
+        For a hand that lets go, or an arm that sinks home after a blow. Goals that change there pull the arm first one way, then the other, and it pops. Call it after arms(), before held(). At both seconds the arm should be at rest against the chest.
+        leave: until then it stays as it is at `start`: a solver that already sees the next goal would let the elbow creep there during a rest."""
+        rig, line = self.rig, (self.rig.chest, f"clavicle_{s}", f"upperarm_{s}", f"forearm_{s}", f"hand_{s}")
+        a, b = (int(np.argmin(abs(self.t - x))) for x in (start, stop))
+        leave = start if leave is None else leave
+        own = lambda p: [p.R[up].T @ p.R[n] for up, n in zip(line, line[1:])]
+        first, last = own(self.poses[a]), own(self.poses[b])
+        for i in range(a + 1, b):
+            p = self.poses[i]
+            for j, (up, n) in enumerate(zip(line, line[1:])):
+                late = lag * max(j - 1, 0)
+                k = np.clip((self.t[i] - leave - late) / (stop - leave - 2 * lag), 0, 1)
+                p.R[n] = p.R[up] @ between(first[j], last[j], k ** 3 * (10 - 15 * k + 6 * k * k))
+                p.at[n] = p.at_point(up, rig.pivot[n])
 
     def balance(self, thing=None, share=0.):
         """Moves the hips so that the real centre of mass of body and weapon stands over the feet: he leans away from what he holds out. thing: rows, where the weapon's own middle is;

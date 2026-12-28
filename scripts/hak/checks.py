@@ -484,6 +484,42 @@ def run_outs(c, within=.8, slow=1.5, near=12.):
     return out
 
 
+def jerks_home(c, least=160., near=.15, after=.35):
+    """[(part, side, second, deg/s)]: an upper arm or forearm that bursts and brakes again within `near` s on the way back from the last hit. No single frame jumps, but the eye calls it an elbow popping.
+    Two versions people turned down: 181 and 188; clips they liked: up to 146."""
+    hits, out, w = [s for n, s in c.events.items() if "hit" in n], [], int(round(near * c.fps))
+    if not hits:
+        return out
+    chest = c.axes("chest")
+    for s in "lr":
+        for part in ("upperarm", "forearm"):
+            R = np.einsum("nji,njk->nik", chest, c.axes(f"{part}_{s}"))
+            v = np.degrees(np.arccos(np.clip((np.einsum("nij,nij->n", R[:-1], R[1:]) - 1) / 2, -1, 1))) * c.fps
+            for i in range(max(w, int((max(hits) + after) * c.fps)), len(v) - w):
+                burst = v[i] - max(v[i - w:i].min(), v[i + 1:i + w + 1].min())
+                if v[i] == v[i - w:i + w + 1].max() and burst > least:
+                    out.append((part, s, (i + .5) / c.fps, float(burst)))
+    return out
+
+
+def cut_seconds(c):
+    """[(hit, s)]: how long each cut takes from half its top speed to the hit. Over .15 s people call the swing slow, however good the wind-up is."""
+    out = []
+    for n, p in list(c.props.items())[:1]:
+        if p["kind"] == "ball":
+            continue
+        tip = p["at"] + p["R"][:, :, 1] * p["size"][0]
+        v = np.r_[0, np.linalg.norm(np.diff(tip, axis=0), axis=1)]
+        for k, s in c.events.items():
+            h = min(int(round(s * c.fps)), len(v) - 1)
+            if "hit" in k and h > 2:
+                a = max(0, h - int(.8 * c.fps))
+                top = a + int(np.argmax(v[a:h + 2]))
+                slow = [i for i in range(a, top) if v[i] < v[top] / 2]
+                out.append((k, (h - (slow[-1] if slow else a)) / c.fps))
+    return out
+
+
 def restarts(c, least=.7, slow=3., apart=.6):
     """Between two hits the weapon's head may rest where the blow has run out and once more in the hang before the next, no more, and the two not close together. [(first hit, second hit, [(second, m/s) of every slowest point])]
     where it slows down and is pushed on again, by at least `least` m/s, more often than that or within `apart` seconds: that reads as choppy. Above `slow` m/s it is no rest."""

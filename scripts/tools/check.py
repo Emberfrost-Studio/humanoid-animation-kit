@@ -169,6 +169,13 @@ def main():
                 explain.append(f"{n}: the blade whips on round as if it had struck nothing")
                 print(f"  !! after {n} the weapon turns {row['weapon turns past it in 0.2 s, deg']:.0f} deg in .2 s: it has no weight. Let it bite: a third of its speed gone .05 s after the hit, and the run-out ends low in its own line, under 100 deg on")
             print(f"  {n}: " + ", ".join(f"{k} {v:.2f}" if abs(v) < 1 else f"{k} {v:.1f}" for k, v in row.items()))
+        for n, s in checks.cut_seconds(c):
+            print(f"  {n}: {s:.2f} s from half speed to the hit")
+            if s > .15:
+                explain.append(f"{n}: a slow cut ({s:.2f} s from half speed to the hit; .08 to .1 reads as fast)")
+        for part, s, at, deg in checks.jerks_home(c):
+            bad += 1
+            print(f"  !! the {dict(l='left', r='right')[s]} {part} bursts and brakes at {at:.2f} s on the way back ({deg:.0f} deg/s up and down again): the elbow pops. Let the arm go home in one move: Performance.glide")
         for a, b, rests in checks.restarts(c):
             bad += 1
             explain.append(f"the weapon's head stops and starts between {a:.2f} and {b:.2f} s")

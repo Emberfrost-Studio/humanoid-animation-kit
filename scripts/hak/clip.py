@@ -6,6 +6,7 @@ import numpy as np
 
 from .arms import norm
 from .body import Pose, Rig
+from .curves import ease
 
 
 class Clip:
@@ -68,7 +69,24 @@ class Clip:
         """What the player sees when the game plays it `speed` times faster: the same rate, fewer frames."""
         if speed == 1:
             return self
-        x = np.linspace(0, len(self) - 1, max(round((len(self) - 1) / speed), 1) + 1)
+        return self._seen(np.linspace(0, len(self) - 1, max(round((len(self) - 1) / speed), 1) + 1), lambda s: s / speed)
+
+    def timed(self, *faster, fps=None):
+        """The same motion with parts of it played faster or slower: only the cut quick, the wind-up as it was. faster: (from, to, how many times, seconds it takes to get there and back) in this clip's own time.
+        fps: of the result; write the clip at 120 and ask for 60, then nothing is lost where it runs fast. Events move along."""
+        fps = fps or self.fps
+        s = np.linspace(0, (len(self) - 1) / self.fps, 8 * len(self))
+        pace = np.ones(len(s))
+        for start, stop, much, soft in faster:
+            pace *= much ** (ease(s, start - soft, start) * (1 - ease(s, stop, stop + soft)))
+        seen = np.r_[0, np.cumsum((1 / pace[1:] + 1 / pace[:-1]) / 2 * np.diff(s))]      # when the player sees what the clip shows at s
+        n = round(seen[-1] * fps) + 1
+        out = self._seen(np.interp(np.arange(n) / fps, seen, s) * self.fps, lambda q: float(np.interp(q, s, seen)))
+        out.fps = fps
+        return out
+
+    def _seen(self, x, when):
+        """Its frames at x (fractions between two frames are fine); when: an event's old second to its new one."""
         i = np.minimum(x.astype(int), len(self) - 2)
 
         def at(v):
@@ -82,7 +100,7 @@ class Clip:
         fast.__dict__.update(self.__dict__)
         fast.at, fast.A, fast.fingers = at(self.at), turn(self.A), {b: norm(at(v)) for b, v in self.fingers.items()}
         fast.props = {n: {**p, "at": at(p["at"]), "R": turn(p["R"])} for n, p in self.props.items()}
-        fast.down, fast.events = {f: v[np.round(x).astype(int)] for f, v in self.down.items()}, {n: s / speed for n, s in self.events.items()}
+        fast.down, fast.events = {f: v[np.round(x).astype(int)] for f, v in self.down.items()}, {n: when(s) for n, s in self.events.items()}
         return fast
 
     def repeated(self, times):
