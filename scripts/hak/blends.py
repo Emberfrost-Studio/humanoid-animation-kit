@@ -50,9 +50,10 @@ def _pose(c, i, weapon):
     return out
 
 
-def way_back(c, idle, weapon, frame=-1, seconds=.9, fps=60, lead=None, meet=False, turn=.6, half=.5):
+def way_back(c, idle, weapon, frame=-1, seconds=.9, fps=60, lead=None, meet=False, let_go=False, turn=.6, half=.5):
     """The way from one frame of c to the first of idle as a game plays it, in the chest's own space. lead: the hand the weapon is fastened to. Rows of elbow_l, hand_l, elbow_r, hand_r, bend_l, bend_r (degrees, 180 = straight), far (cm out of reach), off (cm a hand is from its place on the handle).
-    meet: both hands go to the handle instead of only the second one: the handle turns `turn` of the way to the line through both blended palms, the leading palm goes `half` the way, and neither hand gets further from its shoulder than the blend has it."""
+    meet: both hands go to the handle instead of only the second one: the handle turns `turn` of the way to the line through both blended palms, the leading palm goes `half` the way, and neither hand gets further from its shoulder than the blend has it.
+    let_go: the second hand leaves the handle, follows the plain blend and takes hold where it arrives: for a change of grip (regrip)."""
     lead = lead or c.props[weapon]["hand"]
     other = "r" if lead == "l" else "l"
     A, B = _pose(c, frame, weapon), _pose(idle, 0, weapon)
@@ -69,7 +70,9 @@ def way_back(c, idle, weapon, frame=-1, seconds=.9, fps=60, lead=None, meet=Fals
         W, O, V, Q = R[f"weapon_{lead}"], at[f"weapon_{lead}"], R[f"weapon_{other}"], at[f"weapon_{other}"]
         hands, grip = {s: at[f"hand_{s}"] for s in "lr"}, mixed[f"weapon_{other}"]
         far = gone = 0.
-        if meet:
+        if let_go:
+            want = {}
+        elif meet:
             low, high = (hands[lead] - O) @ W[:, 1], (hands[other] - Q) @ V[:, 1]        # where on the handle each blended palm is
             m, o = O + W[:, 1] * low, Q + V[:, 1] * high
             apart = high - low
@@ -103,6 +106,14 @@ def slides(c, idle, weapon, frame=-1, lead=None):
     other = "r" if lead == "l" else "l"
     where = [(x.place(f"hand_{other}")[i] - x.props[weapon]["at"][i]) @ x.props[weapon]["R"][i][:, 1] for x, i in ((c, frame), (idle, 0))]
     return float(abs(where[0] - where[1]))
+
+
+def regrip(c, idle, weapon, frame=-1, lead=None):
+    """Degrees the handle's own line tips over in the second hand between the two poses; a fist that only rolls round the handle does not count (that alone reaches 176 in good swings). Over about 90 it is no slide along the handle but a change of grip, from a blade to a hilt say:
+    blended, the hand's place on the weapon swings through a wide arc no arm can follow, and sharing the way makes it worse. Let the hand go: way_back(let_go=True)."""
+    k = f"weapon_{'r' if (lead or c.props[weapon]['hand']) == 'l' else 'l'}"
+    a, b = _pose(c, frame, weapon)[k][0][:, 1], _pose(idle, 0, weapon)[k][0][:, 1]
+    return float(np.degrees(np.arccos(np.clip(a @ b, -1, 1))))
 
 
 def worst(way, fps=60):

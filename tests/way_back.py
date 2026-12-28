@@ -1,4 +1,4 @@
-"""way_back.py <heavy.npz> <guard.npz to write>: the raised hold of the heavy blow as the guard he goes back to. From just after the hit one arm alone cannot follow the haft; both hands meeting can. The checker is run on the same guard afterwards."""
+"""way_back.py <heavy.npz> <guard.npz to write> <second guard to write>: the raised hold of the heavy blow as the guard he goes back to. From just after the hit one arm alone cannot follow the haft; both hands meeting can. The checker is run on the same guard afterwards."""
 import sys
 from pathlib import Path
 
@@ -28,3 +28,17 @@ for way in (alone, both):                                      # nothing jumps w
         assert np.ptp(long) < .1, long
 assert both["off"].max() < .1 and alone["off"].max() > 1
 print("one arm alone", {n: round(float(v), 1) for n, (v, _) in a.items()}, "\nboth", {n: round(float(v), 1) for n, (v, _) in b.items()})
+
+# the same guard with the second hand the other way up on the haft: a change of grip. Only rolled round it, it is none
+from hak.body import about                                     # noqa: E402
+
+good = g.A
+g.A = good.copy()
+g.A[0, g.part("hand_l")] = about(g.props["sword"]["R"][0][:, 1], 170) @ good[0, g.part("hand_l")]
+assert blends.regrip(c, g, "sword", 45) < 60
+g.A = good.copy()
+g.A[0, g.part("hand_l")] = about(g.props["sword"]["R"][0][:, 0], 178) @ g.A[0, g.part("hand_l")]
+g.save(sys.argv[3])
+assert blends.regrip(c, Clip.load(sys.argv[2]), "sword", 45) < 60 and blends.regrip(c, g, "sword", 45) > 90
+free = blends.way_back(c, g, "sword", 45, let_go=True)
+assert wrong(blends.worst(blends.way_back(c, g, "sword", 45))) and not wrong(blends.worst(free)), blends.worst(free)
