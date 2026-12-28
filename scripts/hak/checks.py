@@ -409,6 +409,16 @@ def on_screen(c, ahead=.02, up=.07, fov=80., scale=88., before=.12, after=.10):
     return out
 
 
+def gathers(c, s, eye=(.02, .07), fov=80., scale=88.):
+    """A hand that sinks, gathers and rises (a spell, a throw, a drink): how far it drops under where it began (real cm), how fast it rises at most (m/s), how long it is out of the player's picture (s).
+    Play the clip at its SHORTEST length first: a rise that is calm over two seconds can shoot up in half a second."""
+    hand, head = c.place(f"hand_{s}"), c.place("head")
+    y = hand[:, 1] / scale
+    seen = hand - head - np.array([0, eye[1], eye[0]]) * scale
+    away = np.degrees(np.arctan2(abs(seen[:, 1]), np.maximum(seen[:, 2], 1e-6))) > fov / 2
+    return float(100 * (y[0] - y.min())), float(max(0, np.diff(y).max()) * c.fps), float(away.sum() / c.fps)
+
+
 def strays(c, most=35., slow=3., within=.25):
     """[(event, second, degrees)]: how far the weapon leaves the plane of its own stroke while it still runs out after a cut (faster than `slow` m/s, and .2 s at least). A cut goes on the way it came: a chop ends low in front of
     him, a slanted cut low on the other side. A blade that swings aside there makes no sense to anybody. Blows people liked: 1 to 14, the kit's combo 27."""

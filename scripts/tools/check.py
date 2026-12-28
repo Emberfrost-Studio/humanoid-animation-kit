@@ -6,6 +6,7 @@ Any Python 3.10+ with numpy; Blender brings one: <blender>/<version>/python/bin/
 --like: a clip people approved: joints fail only where they go further than it does. For a game's blows, whose wrists may do more than real ones.
 --eye: a game's camera, ahead,up in metres from the head bone: how straight each blow runs across the player's screen.
 --upper: the clip owns only chest and arms, legs and hips come from the game: they are not judged.
+--raise r: a gesture whose right hand sinks and rises, like a spell: how far, how fast, and whether the player sees it. Give --speed for the shortest length it is ever played at.
 --speed: how many times faster the game plays it. Frames, speeds, times and --hit are then the player's.
 --aimed: a walk for a game that holds chest and head to where the player aims. Then a chest that never turns is no fault, and hips turned far under it are named as known. Without it the upper body is free, and must live.
 --ends: the clip that follows, an idle after a draw: the last pose must be its first.
@@ -99,7 +100,7 @@ def ways_back(c, rig, args):
 
 def main():
     ap = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter, description=__doc__)
-    ap.add_argument("clips", nargs="+"), ap.add_argument("--same"), ap.add_argument("--since", type=float, default=0.), ap.add_argument("--back"), ap.add_argument("--back-at"), ap.add_argument("--back-seconds", type=float, default=.9), ap.add_argument("--meet", action="store_true"), ap.add_argument("--let-go", action="store_true"), ap.add_argument("--nearer", type=float), ap.add_argument("--home", action="store_true"), ap.add_argument("--low", type=float), ap.add_argument("--lead", choices="lr"), ap.add_argument("--rig"), ap.add_argument("--walk", action="store_true"), ap.add_argument("--hit"), ap.add_argument("--every", action="store_true"), ap.add_argument("--partner"), ap.add_argument("--like"), ap.add_argument("--eye"), ap.add_argument("--upper", action="store_true"), ap.add_argument("--aimed", action="store_true"), ap.add_argument("--speed", type=float, default=1.), ap.add_argument("--ends")
+    ap.add_argument("clips", nargs="+"), ap.add_argument("--same"), ap.add_argument("--raise", dest="raised", choices="lr"), ap.add_argument("--since", type=float, default=0.), ap.add_argument("--back"), ap.add_argument("--back-at"), ap.add_argument("--back-seconds", type=float, default=.9), ap.add_argument("--meet", action="store_true"), ap.add_argument("--let-go", action="store_true"), ap.add_argument("--nearer", type=float), ap.add_argument("--home", action="store_true"), ap.add_argument("--low", type=float), ap.add_argument("--lead", choices="lr"), ap.add_argument("--rig"), ap.add_argument("--walk", action="store_true"), ap.add_argument("--hit"), ap.add_argument("--every", action="store_true"), ap.add_argument("--partner"), ap.add_argument("--like"), ap.add_argument("--eye"), ap.add_argument("--upper", action="store_true"), ap.add_argument("--aimed", action="store_true"), ap.add_argument("--speed", type=float, default=1.), ap.add_argument("--ends")
     args = ap.parse_args()
     rig, bad, explain = Rig(args.rig) if args.rig else None, 0, []
     like = checks.furthest(Clip.load(args.like)) if args.like else None
@@ -200,6 +201,11 @@ def main():
         if stops:
             bad += len(stops)
             print("  !! everything stands still at " + ", ".join(f"{a:.2f}-{b:.2f} s" for a, b in stops) + ": one pose repeated. Let the weapon sink on ever slower, and stop and start arms, chest and weapon one after the other")
+        if args.raised:
+            drop, rise, hidden = checks.gathers(c, args.raised, *([[float(x) for x in args.eye.split(",")]] if args.eye else []))
+            print(f"  the gathering hand: drops {drop:.0f} cm, rises at most {rise:.1f} m/s, out of the player's view {hidden:.2f} s")
+            if drop > 18 or rise > 2 or hidden > .1:
+                explain.append("the hand sinks too far, shoots up or leaves the view (picked for a spell: 12 cm, 1 m/s, never out of view; turned down: 25 cm, 2.8 m/s)")
         for n, tilt, off, turns in checks.on_screen(c, *eye) if (eye := [float(x) for x in args.eye.split(",")] if args.eye else None) else []:
             print(f"  {n} as the player sees it: {tilt:.0f} deg against level, leaves a straight line by {off:.1f}% of half the picture's height, wiggles {turns} times")
             if turns > 1 and off > 2:
