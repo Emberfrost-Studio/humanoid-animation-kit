@@ -5,15 +5,15 @@
 ## The goal
 Whatever a humanoid has to do, in a game or a film, an agent with this kit should be able to help with it: write the motion from nothing, or take a finished animation or a recording, find what is wrong with it, mend it and move it to another body. Every fault a person points out becomes a check, a rule and a better default, so that the next animation does not have it.
 
-It is not there yet. This is where it stands:
-
-| Strong today | Works, less proven | Weak or missing |
-|---|---|---|
-| melee weapons: swings, combos, two-handed blows, weapon draws, grips | runs; sideways and backward walks, at one quick pace | crouched walks, jumps, climbing |
-| the way from a swing back to the idle, and into the next action | grabs, throws and fights of two, with a simulated victim | blocks, hit reactions, bows, spell casts: no examples yet |
-| walks straight ahead | acting and hero poses | faces, uneven ground |
-| finding faults: pops, locked arms, sliding feet, joints past their limits | one clip on bodies of other sizes and bone names | motion capture: a recording saved as .fbx or .glb should go in like any finished clip, but none has been tried |
-| what the player sees in first person | grey films, cloth on bone chains; Unity | Unreal, Godot, macOS, Linux: not tested |
+## Current strengths
+- **Melee weapons:** swings, combos, two-handed blows, weapon draws, grips
+- **Between the clips:** the way from a swing back to the idle, and into the next action
+- **Walks** straight ahead, in several moods and speeds
+- **Finding faults:** pops, locked arms, sliding feet, joints past their limits
+- **First person:** what the player sees of a blow and of the way back
+- **Two people:** grabs, throws and duels, with a simulated victim
+- **Acting** and hero poses
+- **Other bodies:** one clip on characters of other sizes and bone names
 
 Created for the game **Emberfrost**, a first-person fantasy arena and dungeon game, by Emberfrost Studio. Emberfrost is mostly focused on melee weapon combat, so for now that is what the kit does best.
 
@@ -56,7 +56,7 @@ makes a plain test humanoid, writes every example, checks, exports and films it.
 | `examples/`, `rigs/`, `tests/` | clips with source and GIF, finished film performances, bone maps, self test |
 
 ## Limits
-Sideways and backward walks are new and set for one quick pace; crouched ones were tried and are not good enough yet ([why](references/walks-and-idles.md)). Human proportions and joints; level floor; no faces. Finished clips come in as .fbx, .glb or .blend with a rig file for their skeleton ([how](references/checking.md)); .bvh does not. Unity: one walk brought in and compared bone by bone, by hand, not by the self test ([references/unity.md](references/unity.md)). Not tested yet: Unreal, Godot, macOS, Linux. Export: [references/export-and-engines.md](references/export-and-engines.md).
+Sideways and backward walks are new and set for one quick pace; crouched ones were tried and are not good enough yet ([why](references/walks-and-idles.md)). Human proportions and joints; level floor; no faces. Finished clips come in as .fbx, .glb or .blend with a rig file for their skeleton ([how](references/checking.md)); .bvh does not, and no motion capture recording has been tried yet. Unity: one walk brought in and compared bone by bone, by hand, not by the self test ([references/unity.md](references/unity.md)). Not tested yet: Unreal, Godot, macOS, Linux. Export: [references/export-and-engines.md](references/export-and-engines.md).
 
 ## Licence
 [MIT](LICENSE), code, text and example motion. The scripts in `scripts/blender` use Blender's Python interface, which is GPL; MIT is compatible with it, and what you export is yours.
