@@ -363,11 +363,11 @@ def blows(c):
                "weapon peaks, s after the hit": peak(main), "hand peaks": peak(speed(x[hand])), "chest peaks": peak(chest), "speed 0.05 s after it, m/s": main[min(len(c) - 1, i + round(.05 * c.fps))], "chest turns at, deg/s": chest[a:b].max()}
         if weapon:
             along = c.props[weapon[:-4]]["R"][:, :, 1]
-            row["at the hit still, % of its peak"] = 100 * row["speed at the hit, m/s"] / row["peak, m/s"]
+            row["at the hit still, % of its peak"] = 100 * row["speed at the hit, m/s"] / max(row["peak, m/s"], .05)
             go = np.gradient(x[weapon], axis=0)[i]
             if abs(dot(go, along[i])) < .8 * np.linalg.norm(go):                    # a thrust may stop, a cut goes through
                 row["runs on in the 0.1 s after it, cm"] = float(np.linalg.norm(np.diff(x[weapon][i:i + round(.1 * c.fps) + 1], axis=0), axis=1).sum())
-                row["of what its peak would do, %"] = 100 * row["runs on in the 0.1 s after it, cm"] / (row["peak, m/s"] * 10)
+                row["of what its peak would do, %"] = 100 * row["runs on in the 0.1 s after it, cm"] / (max(row["peak, m/s"], .05) * 10)
             e = min(len(c) - 1, i + round(.2 * c.fps))
             row["weapon turns past it in 0.2 s, deg"] = float(np.degrees(np.arccos(np.clip(dot(along[i:e], along[i + 1:e + 1]), -1, 1))).sum())
         s_ = "lr"[hand.startswith("right")]

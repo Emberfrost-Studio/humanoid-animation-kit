@@ -42,3 +42,22 @@ g.save(sys.argv[3])
 assert blends.regrip(c, Clip.load(sys.argv[2]), "sword", 45) < 60 and blends.regrip(c, g, "sword", 45) > 90
 free = blends.way_back(c, g, "sword", 45, let_go=True)
 assert wrong(blends.worst(blends.way_back(c, g, "sword", 45))) and not wrong(blends.worst(free)), blends.worst(free)
+
+# the second arm kept from opening: the leading hand brings the handle nearer, its direction as blended
+g.A = good
+near = blends.way_back(c, g, "sword", 45, nearer=155)
+ends = max(near["bend_l"][0], near["bend_l"][-1])
+assert not wrong(blends.worst(near)) and near["bend_l"].max() < max(155, ends) + 3, (blends.worst(near), near["bend_l"].max())
+for s in "lr":
+    assert np.linalg.norm(near[f"hand_{s}"][[0, -1]] - alone[f"hand_{s}"][[0, -1]], axis=1).max() < .1, s
+
+# a hit marked where the weapon stands still gives numbers, not a warning
+from hak import checks                                         # noqa: E402
+
+still = Clip()
+still.__dict__.update(c.__dict__)
+still.A, still.at = (np.repeat(x[:1], len(c), axis=0) for x in (c.A, c.at))
+still.props = {n: {**p, "at": np.repeat(p["at"][:1], len(c), axis=0), "R": np.repeat(p["R"][:1], len(c), axis=0)} for n, p in c.props.items()}
+with np.errstate(all="raise"):
+    rows = checks.blows(still)
+assert rows and all(np.isfinite(v) for _, row in rows for v in row.values()), rows

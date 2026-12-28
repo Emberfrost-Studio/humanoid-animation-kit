@@ -50,9 +50,10 @@ def _pose(c, i, weapon):
     return out
 
 
-def way_back(c, idle, weapon, frame=-1, seconds=.9, fps=60, lead=None, meet=False, let_go=False, turn=.6, half=.5):
+def way_back(c, idle, weapon, frame=-1, seconds=.9, fps=60, lead=None, meet=False, let_go=False, nearer=None, turn=.6, half=.5):
     """The way from one frame of c to the first of idle as a game plays it, in the chest's own space. lead: the hand the weapon is fastened to. Rows of elbow_l, hand_l, elbow_r, hand_r, bend_l, bend_r (degrees, 180 = straight), far (cm out of reach), off (cm a hand is from its place on the handle).
     meet: both hands go to the handle instead of only the second one: the handle turns `turn` of the way to the line through both blended palms, the leading palm goes `half` the way, and neither hand gets further from its shoulder than the blend has it.
+    nearer: degrees, 155 say: the second arm never opens further than that, or than the blend has it. The leading hand brings the handle nearer by just that much, its direction kept. Where the blend begins with the hand on the handle that is nothing yet, so it needs no easing in.
     let_go: the second hand leaves the handle, follows the plain blend and takes hold where it arrives: for a change of grip (regrip)."""
     lead = lead or c.props[weapon]["hand"]
     other = "r" if lead == "l" else "l"
@@ -89,6 +90,16 @@ def way_back(c, idle, weapon, frame=-1, seconds=.9, fps=60, lead=None, meet=Fals
             want = {lead: m + mine, other: m + his}
         else:
             want = {other: O - (W @ grip[0].T) @ grip[1]}
+            if nearer:
+                a, b, h = at[f"upperarm_{other}"], at[f"forearm_{other}"], hands[other]
+                upper, fore = np.linalg.norm(b - a), np.linalg.norm(h - b)
+                reach = max(np.sqrt(upper ** 2 + fore ** 2 - 2 * upper * fore * np.cos(np.radians(nearer))), np.linalg.norm(h - a))
+                move = np.zeros(3)
+                for _ in range(3):
+                    for start, s, most in ((want[other], other, reach), (hands[lead], lead, np.linalg.norm(hands[lead] - at[f"upperarm_{lead}"]))):
+                        u = start + move - at[f"upperarm_{s}"]
+                        move = move - u * max(0, 1 - most / np.linalg.norm(u))
+                want = {other: want[other] + move, lead: hands[lead] + move}
         for s in "lr":
             a, b, h = at[f"upperarm_{s}"], at[f"forearm_{s}"], hands[s]
             if s in want:

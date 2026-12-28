@@ -119,6 +119,7 @@ if wanted("heavy"):
         back = [python, script("scripts", "tools", "check.py"), o("heavy.npz"), "--rig", rig, "--back", o("guard.npz"), "--back-at", "1.4-1.5"]
         run("an arm that snaps on the way is seen", *back, must_fail=True)
         run("both hands meeting, it is clean", *back, "--meet")
+        run("the handle brought nearer, it is clean", *back, "--nearer", "155")
         back = [x for x in back if x not in ("--rig", rig)]             # the turned fist no longer lies on the haft, which the rig would tell
         back[back.index(o("guard.npz"))] = o("regrip.npz")
         run("a change of grip is seen", *back, must_fail=True)
