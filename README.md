@@ -33,7 +33,7 @@ Most tools for agents pose bones or play clips. This one starts from what a body
 - one clip on many rigs: other names, sizes, rest poses, T-pose or arms down
 - cloth on bone chains, grips measured against the hand's skin, grey films from a shot list
 - a search for ways nobody can write by hand: a sword off the back and over the shoulder, clear of head and armour
-- checks: joint limits and speeds, elbows in odd places, pops, hops and frozen holds, sliding feet, floor, loop seam, build-up of a blow and its line on the player's screen, distance between two people, exported file against the original, a new clip against an approved one
+- checks: joint limits and speeds, elbows in odd places, pops, hops and frozen holds, sliding feet, floor, loop seam, build-up of a blow and its line on the player's screen, distance between two people, a jab that was to be a swipe, a limp, a body at rest, exported file against the original, a new clip against an approved one
 
 ## Start
 Needs [Blender](https://www.blender.org) (made and tested with 5.2 LTS on Windows). ffmpeg for GIF and MP4 out of film scenes and for reading reference video. Nothing to install.

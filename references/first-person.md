@@ -19,6 +19,8 @@ One set of full-body clips for everybody: what the player sees is what his oppon
 
 Measure the blows as the player sees them: `check.py clip.npz --rig rig.json --eye .02,.07` prints each stroke's slope and how far it leaves a straight line. For clips that own only the upper body add `--upper`.
 
+**The one who is struck** sees something else. Before you move a path because "the blow is not on his screen", measure it: `check.py --partner` says how long hand or weapon is in his picture and how far under his eyes it is at the hit. At arm's length a claw at chest height is 40-50 deg under them, out of the picture, and raising its path changed nothing. What tells him is the wind-up: high, to the side, and held.
+
 ## Conflicts and who wins
 | First person wants | Third person wants | What worked |
 |---|---|---|

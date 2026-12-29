@@ -1,6 +1,6 @@
 # Weapon arcs, hit frames, combos
 
-Worked examples: `examples/sword_combo/sword_combo.py` (two cuts), `examples/cut_thrust/cut_thrust.py` (a steep cut and a lunging thrust, 60 frames a second). Timing: timing-and-weight.md.
+Worked examples: `examples/sword_combo/sword_combo.py` (two cuts), `examples/cut_thrust/cut_thrust.py` (a steep cut and a lunging thrust, 60 frames a second), `examples/first_clip/swipe.py` (a rake with an empty hand). Timing: timing-and-weight.md.
 
 ## The path
 - **The weapon's head travels one curve that never goes back along itself.** The wind-up is an unbroken curve that ends as the strike, and **each follow-through is the first half of the next wind-up**. A head that returns along its own line reads as a machine. No time for a loop? A short curved lift does it. Look at the path with `render.py --trail` from the front and the side: no cusps.
@@ -26,6 +26,8 @@ Worked examples: `examples/sword_combo/sword_combo.py` (two cuts), `examples/cut
 - **Overhead**: hands go up on the weapon's side of the head, the lifting elbow at least 20 cm out from its shoulder.
 - **The way counts as the player sees it.** A level cut is a flat line across the screen, within 2-3% of half the picture's height; a chop falls straight, within 1% of half the width. A path that is flat in the room is not flat from an eye that moves with the chest. Write the head's way on the screen first, arms after, and bring the weapon into that line during the wind-up, never in the last 10 frames. `check.py --eye` measures it.
 - **Thrust**: one pose slid along the blade's own line. On line 15 frames before, creep back 3 cm, then 46 cm in 4-5 frames. The angle between blade and travel stays under 35 deg; at 74 it reads as a slash. The point goes 7-9 m/s, not 20-30, and needs no 5-7 times wind-up: what sells it is the straight line, the shoulder behind it and the rear leg stretching (knee under 35 deg by the hit).
+- **A swipe with an empty hand** (claw, slap) was turned down as "more of a jab than a swipe": the hand shot at the target first and went sideways after, a corner of 72 and 117 deg in single frames, elbow 133 to 22 deg in one. Give the arm no key at the target. Open it in the wind-up (elbow 30-55 deg, changing slowly), write its line from the shoulder as one arc on one clock from high outside to low on the other side, and let step, hips and chest turn him 90 deg or more. The hit is where the arc crosses the middle. `check.py --as swipe`.
+- **A leaping overhead**: the body carries the blow. The arms rear up **in** the leap, not before it, and come down as the feet land: hit .1 s before to .1 after the landing. Standing still and only bringing the arms down looked weak beside a lunging swipe. `check.py` prints when the foot of the step lands.
 
 ## Two hands, two elbows
 **Both elbows point out to their own side in every frame, not only at the hit.** This is the fault people name first and most often: "the elbows go inside him". The solver now keeps to it by itself (`Arm.out`, on unless you set 0); a goal says how far out. Every joint can be within its limits and the solver content while an elbow folds in before the chest.
@@ -79,6 +81,7 @@ Worked examples: `examples/sword_combo/sword_combo.py` (two cuts), `examples/cut
 - A blocked attack can simply play **backwards** from the moment it is stopped (.8 of the speed), hits off. It is cheap and reads well, if the wind-up has no pop and no prop changes hands in it. Mute its sound events in reverse.
 - The one who is hit answers in the same frame, but a throw needs about 4 frames to develop.
 - A flinch as an additive layer: peak on frame 3 (30 fps), a small rebound at 12, zero at 15; the head a frame or two after the chest.
+- **A blow does not change who he is.** A stooped creature thrown back until it stood upright (33 deg of stoop, then -2) looked like another creature. Keep half of the stoop at least (20 of 33 read well) and show the blow elsewhere: the head snaps back and aside, the chest twists, half a step, arms late. `check.py --as reaction`.
 
 ## Two hands on one weapon
 Example: `examples/two_handed/heavy_blow.py`. In the library: `both=("r", "l", slide, on)`.

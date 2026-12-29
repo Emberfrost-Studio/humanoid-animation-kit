@@ -5,11 +5,13 @@ Cheapest first: numbers (a second), sheets (seconds), moving pictures, the engin
 **Judge a clip at the speed it is played at**, before the first look and again whenever that speed changes. Ask the game for the seconds on screen; `--speed` is the clip's length divided by them. A clip the game stretches to different lengths (a cast of .5 to 2 s) is judged at the **shortest**: what was calm in the long one is four times as fast there, and a quick drop that turns into a quick rise pops.
 
 ## 1. Numbers
-`python scripts/tools/check.py clip.npz --rig rig.json [--walk] [--hit a-b] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper] [--speed 1.5] [--ends idle.npz] [--same old.npz --since 1.2] [--back idle.npz]`
+`python scripts/tools/check.py clip.npz --rig rig.json [--walk] [--hit a-b] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper] [--speed 1.5] [--ends idle.npz] [--same old.npz --since 1.2] [--as swipe|reaction|limp|death] [--turn 90,.63] [--back idle.npz]`
 
 - `--like`: a clip people approved. Joints then fail only where they go further than it does. A game's blow may bend a wrist more than a real one, but there is a point where it looks insane, and an approved clip says where.
 - `--eye ahead,up`: the game's camera in metres from the head bone. Prints each blow's way across the player's screen.
 - `--upper`: the clip owns chest and arms only; legs and hips are not judged.
+- `--as`: what the clip is meant to be, where only that makes a fault of it: a `swipe` that jabs, a `reaction` that straightens a crooked creature, an even `limp`, a `death` that does not lie still.
+- `--turn 90,.63`: the game turns him so far (+ to his left) in so many seconds while the clip plays; everything is then judged as it is seen in the world.
 - `--speed`: how many times faster the game plays the clip. A draw 1.1 s long that plays in .47 s is 2.34 times as fast as the file says; judge it, and write `--hit`, in the player's time. The faster it plays, the earlier a hand that joins a grip must set off: a sword draw clean at 1.1 s popped at .8 s until the left hand's way began at 36% of the path instead of 45%.
 - `--same old.npz --since 1.2`: **when only a part of an approved clip changes.** Join the new part to the old with the same place and the same speed, and keep the old frames after the join as they are, to the bit. A new ending of a rise looked fine and shrank the small kick back, which plays those frames backward; no other check could see it.
 - `--ends idle.npz`: the clip that follows. A draw or a change of stance does not come back to its first pose; its last one, weapon included, must be the first of the next clip within 2 cm and 5 degrees.
@@ -33,11 +35,17 @@ Cheapest first: numbers (a second), sheets (seconds), moving pictures, the engin
 | head goes from side to side (walks) | at most 5 cm, 1 where a rig pins the head | less `hips toward`, less leaning of the chest |
 | thigh swings further than from lift-off to landing (walks) | under 30 deg, at most 42 | the leg kicks up and comes back: a calmer thigh, a lower foot |
 | joints that stutter | none in a walk (`--walk` fails on a knee over 40 deg/s); in a blow, only at the hit or as a foot lands | the ankle's height taken from the lowest point of the foot; hips that hit the end of a leg; two keys fighting |
-| the weapon's head slows down and is pushed on again | none (fails). One rest where the blow has run out and one hang are allowed, .6 s or more apart | separate keys for run-out, lift and cock: one way, see swings-and-combos.md |
+| the weapon's head, or an empty hand, slows down and is pushed on again | none (fails). In the first wind-up only the hang; between two blows one rest where the blow has run out and one hang, .6 s or more apart | separate keys for run-out, lift and cock: one way, see swings-and-combos.md |
 | the weapon swings out of its own stroke | none (fails) over 35 deg while it runs out | a goal through the floor or past the wrist; read the solver's notes |
 | the arm pops behind a smooth weapon | none (fails): wrist, forearm and upper arm all gaining over .5 deg a frame again; the fist round the handle under 3 | fold the arm in one go, keep the elbow on one course, spread the fist's turn |
 | the weapon hops in the run-out | none (fails): after a hit it only gets slower | a condition let go inside a repeated solve; a key too near the hit |
 | everything stands still | none (fails) over .12 s in the middle of a clip | let it sink on slower and slower, parts one after the other |
+| nearly still (under 5 cm/s) | .3 s at most without a reason; in a shout or a held pose keep something alive that is not even: jaw and head shudder, the chest heaves and fades | a pose held by one key |
+| as a swipe | the hand goes 45 deg or more across his line of sight at the hit; no corner over 45 deg in 1/30 s (a weapon 70) | no key at the target, one arc: swings-and-combos.md |
+| as a reaction | half of his stoop is left | bend the head, not the back |
+| as a limp | steps 58:42, one foot down 10% of the cycle less, hips 1 cm lower on it | `--limp .1` |
+| as a death | under 2 cm/s in the last .3 s, no stop over .25 s on the way, no wrist standing on its fingertips, no limb in the air, no joint under the floor | two-people.md |
+| as the partner sees it | 50% or more of the last .25 s | first-person.md |
 | as the player sees it | a level cut: 0 deg, 2-3% off the line; a chop: 90 deg, 1%; no wiggles | write the head's way on the screen first |
 | foot creeps | under .3 cm (fails at 1) | plant edges, swivel about the wrong point |
 | under the floor | under .5 cm (fails at 1) | |

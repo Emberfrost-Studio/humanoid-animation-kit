@@ -4,8 +4,8 @@
 The same peak speed looks strong after a slow wind-up and weak after an even one. **A strike's peak should be 5-7 times the wind-up's typical speed.** Evenly spaced keys give about 2.5 times and read as one speed. `check.py` prints this for every event named `hit...`.
 
 Shape of a blow:
-1. Wind-up, a little slow, along one curve.
-2. **Hang**: the last 3-6 frames (at 60 fps) creep at 1-3 m/s. Never frozen. Heavy two-handed blows want .25 s or more at the top; .10-.15 s was tried and read as rushed.
+1. Wind-up, a little slow, along one curve **and in one move**: it speeds up once and slows down once, into the hang. A raise with several bumps of speed stutters; every third frame on a sheet does not show it, every frame does. `check.py` fails it.
+2. **Hang**: the last 3-6 frames (at 60 fps) creep at 1-3 m/s. Never frozen. Heavy two-handed blows want .25 s or more at the top; .10-.15 s was tried and read as rushed. "Too slow" and "I could not see it coming" have one cure: hold the hang a little longer, then let go quicker.
 3. Strike, over in .10-.17 s.
 4. Follow-through nearly as fast for 4-5 frames, then it drifts out.
 5. Recovery, slow. This is where the weight is told.

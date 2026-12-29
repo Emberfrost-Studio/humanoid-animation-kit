@@ -88,9 +88,13 @@ One set of sixteen ways (forward, sideways, back, diagonal, standing and crouche
 - **Plan the footsteps on the ground, then place them in the body's space.** Cross-fading an idle into a walk slides both feet.
 - Weight goes onto the standing leg first (about 4 cm), then the foot leaves.
 - 90 deg on the spot: two steps in 1 s; the foot on the turning side opens first. Head leads (26 deg at .23 s), chest follows (12 at .4 s), arms trail .1 s, hips dip 2-3 cm.
+- **The game turns him, the clip only steps.** Then a foot that stands still in the clip is dragged round on the floor. Write the turn in the world with planted feet, then `clip.turned(-90, 0, .63)` takes the game's turn out again. 90 deg in .63 s: four small steps in .9 s. Ask how the game eases its turn (the kit takes SmoothStep) and check with `check.py --turn 90,.63`.
 - A stop at a sound: the swinging foot hangs, lands softly and open toward it; hips stop first, the chest creeps on and comes back; eyes at +.2 s, chest +.4 to 1 s, what he carries last.
 - He turns into a bend slightly before his feet do.
 - Joined clips must match in numbers: under .5 mm at the seam. The best way is to write one long take and cut it.
+
+## A limp
+Uneven time makes it, not posture: 56:44 with a sad lean was seen as no limp. The good leg lands early, because he hurries off the bad one: steps 60:40 or more, the bad foot down 10% of the cycle less, hips 1-3 cm lower on it, trunk leaning over it. `examples/walk/walk.py --limp .1`; `check.py --walk --as limp`.
 
 ## Stairs
 Down: .8 s a step, on the ball with the toes 20 deg down, heel follows in .25 s; the knee opens early over the next tread, **then** the hips lower the foot onto it. Reaching down with a bent knee looks like falling. Rear heel rises first; rear ankle folds 34 deg at most. `Walk` assumes a level floor; for stairs give each step its height by hand.

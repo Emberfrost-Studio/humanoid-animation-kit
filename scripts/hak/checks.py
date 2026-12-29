@@ -120,6 +120,12 @@ def tips(c):
     return out
 
 
+def leader(c):
+    """The name (in tips) of what strikes: the weapon's far end, or the faster of two empty hands."""
+    x = tips(c)
+    return next((n for n in x if n.endswith(" tip")), None) or max(("left hand", "right hand"), key=lambda n: np.linalg.norm(np.diff(x[n], axis=0), axis=1).max())
+
+
 def motion(c):
     """{name: dict(fastest cm a frame, when, jump: the largest change of that between two frames, when)} at the clip's rate."""
     out = {}
@@ -370,6 +376,9 @@ def blows(c):
                 row["of what its peak would do, %"] = 100 * row["runs on in the 0.1 s after it, cm"] / (max(row["peak, m/s"], .05) * 10)
             e = min(len(c) - 1, i + round(.2 * c.fps))
             row["weapon turns past it in 0.2 s, deg"] = float(np.degrees(np.arccos(np.clip(dot(along[i:e], along[i + 1:e + 1]), -1, 1))).sum())
+        came = [k / c.fps - s for d in c.down.values() for k in np.flatnonzero(d[1:] & ~d[:-1]) + 1 if abs(k / c.fps - s) < .5]
+        if came:
+            row["the foot of the step lands, s after the hit"] = min(came, key=abs)
         s_ = "lr"[hand.startswith("right")]
         for f, word in (("l", "left"), ("r", "right")):
             row[f"{word} knee bent, deg"] = J["knee", f]["knee, bent"][i]
@@ -515,10 +524,7 @@ def jerks_home(c, least=160., near=.15, after=.35):
 def cut_seconds(c):
     """[(hit, s)]: how long each cut takes from half its top speed to the hit. Over .15 s people call the swing slow, however good the wind-up is."""
     out = []
-    for n, p in list(c.props.items())[:1]:
-        if p["kind"] == "ball":
-            continue
-        tip = p["at"] + p["R"][:, :, 1] * p["size"][0]
+    for tip in [p["at"] + p["R"][:, :, 1] * p["size"][0] for p in list(c.props.values())[:1] if p["kind"] != "ball"] if c.props else [tips(c)[leader(c)]]:
         v = np.r_[0, np.linalg.norm(np.diff(tip, axis=0), axis=1)]
         for k, s in c.events.items():
             h = min(int(round(s * c.fps)), len(v) - 1)
@@ -530,16 +536,14 @@ def cut_seconds(c):
     return out
 
 
-def restarts(c, least=.7, slow=3., apart=.6):
-    """Between two hits the weapon's head may rest where the blow has run out and once more in the hang before the next, no more, and the two not close together. [(first hit, second hit, [(second, m/s) of every slowest point])]
+def restarts(c, least=.7, slow=3., apart=.6, before=1.5):
+    """A wind-up is one move: from its start (`before` seconds before the first hit at most) to the hang the weapon's head, or an empty hand (then .4 m/s count), speeds up once and slows down once. A raise that stuttered was
+    missed in sampled frames and seen at once in motion. Between two hits the weapon's head may rest where the blow has run out and once more in the hang before the next, no more, and the two not close together. [(first hit, second hit, [(second, m/s) of every slowest point])]
     where it slows down and is pushed on again, by at least `least` m/s, more often than that or within `apart` seconds: that reads as choppy. Above `slow` m/s it is no rest."""
-    x = tips(c); weapon = next((n for n in x if n.endswith(" tip")), None)
-    hits = sorted(s for n, s in c.events.items() if n.startswith("hit"))
-    if not weapon:
-        return []
-    v = np.linalg.norm(np.gradient(x[weapon], axis=0), axis=1) * c.fps / 100
-    out = []
-    for a, b in zip(hits, hits[1:]):
+    what, hits, out = leader(c), sorted(s for n, s in c.events.items() if n.startswith("hit")), []
+    least = least if what.endswith(" tip") else .4
+    v = np.linalg.norm(np.gradient(tips(c)[what], axis=0), axis=1) * c.fps / 100
+    for a, b in zip([max(0, s - before) for s in hits[:1]] + hits, hits):
         rests, low, high, falling = [], None, v[round(a * c.fps)], True
         for i in range(round(a * c.fps), round(b * c.fps) + 1):
             if falling:
@@ -551,8 +555,65 @@ def restarts(c, least=.7, slow=3., apart=.6):
                 high = max(high, v[i])
                 if v[i] < high - least:
                     falling, low = True, i
-        if len(rests) > 2 or any(q - p < apart for (p, _), (q, _) in zip(rests, rests[1:])):
+        if len(rests) > 2 or a in hits and any(q - p < apart for (p, _), (q, _) in zip(rests, rests[1:])):
             out.append((a, b, rests))
+    return out
+
+
+def across(c, fast=3.):
+    """[(hit, degrees, degrees)] of the weapon's head or the hand, seen from his own hips: how far its way at the hit points off the line he looks along (a jab under 35, a thrust 10, cuts 50 to 80), and the sharpest corner of the way
+    in a thirtieth of a second while it is faster than `fast` m/s (one arc: a hand 35, a weapon 30 to 60)."""
+    p, every, out = tips(c)[leader(c)] - c.place("pelvis"), max(1, round(c.fps / 30)), []
+    apart = lambda a, b: np.degrees(np.arccos(np.clip(dot(norm(a), norm(b)), -1, 1)))
+    for n, s in c.events.items():
+        h = round(s * c.fps)
+        if n.startswith("hit") and h < len(c):
+            a, b = (int(np.clip(h + round(x * c.fps), 0, len(c) - 1)) for x in (-.07, .04))
+            step = np.diff(p[max(0, h - round(.5 * c.fps)):h + round(.2 * c.fps) + 1:every], axis=0)
+            quick = np.linalg.norm(step, axis=1) * c.fps / every / 100 > fast
+            out.append((n, float(apart(p[b] - p[a], c.axes("head")[h, :, 2] * [1, 0, 1])), float((apart(step[:-1], step[1:]) * (quick[:-1] & quick[1:])).max())))
+    return out
+
+
+def seen_by(c, other, ahead=.02, up=.07, fov=80., scale=88., before=.25):
+    """What the one who is struck sees of it, looking level the way his head faces: [(hit, % of the last `before` seconds in which the hand or the weapon's head is in his picture, degrees it is under his eyes at the hit)]."""
+    n, out = min(len(c), len(other)), []
+    front = norm(other.axes("head")[:n, :, 2] * [1, 0, 1])
+    d = tips(c)[leader(c)][:n] - other.place("head")[:n] - (front * ahead + [0, up, 0]) * scale
+    deep, wide = dot(d, front), abs(dot(d, np.cross([0, 1., 0], front)))
+    most = np.tan(np.radians(fov / 2)) * np.maximum(deep, 0)
+    seen = (abs(d[:, 1]) < most) & (wide < 1.78 * most)
+    for name, s in c.events.items():
+        h = round(s * c.fps)
+        if name.startswith("hit") and h < n:
+            out.append((name, float(100 * seen[max(0, h - round(before * c.fps)):h + 1].mean()), float(np.degrees(np.arctan2(-d[h, 1], np.hypot(deep, wide)[h])))))
+    return out
+
+
+def meant(c, what):
+    """[(what, value, least, most, unit)] for a clip that is meant to be a "swipe", a "reaction", a "death" or a "limp": what makes it one. None: no limit on that side."""
+    if what == "swipe":                                        # a claw or a fist that is to rake sideways, and shoots straight at the target first, is a jab
+        return [row for n, way, corner in across(c) for row in ((f"{n}: goes across the line he looks along", way, 45, None, "deg"), (f"{n}: sharpest corner in the strike", corner, None, 70 if leader(c).endswith(" tip") else 45, "deg in 1/30 s"))]
+    if what == "reaction":                                     # a blow that straightens a crooked creature turns it into another one
+        lean = np.degrees(np.arccos(np.clip(c.axes("chest")[:, 1, 1], -1, 1))) * np.sign(c.axes("chest")[:, 2, 1])
+        return [("of his own stoop is left at the least", float(100 * lean.min() / lean[0]), 50, None, "%")] if lean[0] > 15 else []
+    if what == "limp":
+        land, down = landings(c), {s: np.asarray(c.down[s][:-1], bool) for s in "lr"}
+        if not c.loop or any(len(v) != 1 for v in land.values()):
+            raise ValueError("a limp is judged on a loop of two steps")
+        step = (land["r"][0] - land["l"][0]) % 1
+        y = c.place("pelvis")[:-1, 1]
+        low = [y[down[s] & ~down[o]].mean() if (down[s] & ~down[o]).any() else y[down[s]].min() for s, o in ("lr", "rl")]      # while it carries him alone
+        return [("the longer step, share of the cycle", 100 * max(step, 1 - step), 58, None, "%"), ("one foot is down shorter than the other, by", 100 * abs(down["l"].mean() - down["r"].mean()), 10, None, "% of the cycle"),
+                ("the hips ride lower on one leg, by", float(abs(low[0] - low[1])), 1, None, "cm")]
+    tail = c.at[-round(.3 * c.fps) - 1:]                          # a death: he comes to rest, and lies as a body lies
+    out = [("fastest point in the last .3 s", float(np.linalg.norm(np.diff(tail, axis=0), axis=-1).max() * c.fps), None, 2, "cm/s"), ("deepest joint under the floor", float(max(0, -c.at[..., 1].min())), None, 0, "cm")]
+    out += [("nearly still before he lies, seconds", b - a, None, .25, "s") for a, b in frozen(c, 8, .25)]
+    for s, n in (("l", "left"), ("r", "right")):
+        own = c.own(s)[-1]
+        chain = [c.fingers[f"middle_{i}_{s}"][-1] * much for i, much in ((1, 4.5), (2, 2.8), (3, 2.2)) if f"middle_{i}_{s}" in c.fingers] or [np.array([9.5, 0, 0])]
+        tip, wrist = (c.place(f"hand_{s}")[-1] + own @ (np.sum(chain, axis=0) + [9.4, 0, 0]))[1], c.place(f"hand_{s}")[-1, 1]
+        out += [(f"{n} fingertips under the floor", float(max(0, -tip)), None, 1, "cm")] + ([(f"{n} wrist stands over its fingertips on the floor", float(wrist - tip), None, 5, "cm")] if tip < 3 else [])
     return out
 
 

@@ -1,11 +1,13 @@
 """Prints everything hak/checks.py can say about clips, and fails (exit code 1) when something is beyond a real body.
 
-    python check.py clip.npz [more.npz] [--rig rig.json] [--walk] [--hit .55-.70] [--every] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper] [--speed 1.5] [--ends idle.npz] [--same old.npz --since 1.2] [--aimed] [--back idle.npz [--back-at 1.2,2.4-2.9] [--back-seconds .9] [--meet | --let-go | --nearer 155] [--home [--low 2.5]]]
+    python check.py clip.npz [more.npz] [--rig rig.json] [--walk] [--hit .55-.70] [--every] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper] [--speed 1.5] [--ends idle.npz] [--same old.npz --since 1.2] [--aimed] [--as swipe|reaction|limp|death] [--turn 90,.63] [--back idle.npz [--back-at 1.2,2.4-2.9] [--back-seconds .9] [--meet | --let-go | --nearer 155] [--home [--low 2.5]]]
 Any Python 3.10+ with numpy; Blender brings one: <blender>/<version>/python/bin/python. --hit: a time in which he is thrown about, or several (1.0-1.2,2.8-4); joints may be whipped faster then, and points may jump.
 --partner: a second person in the same space: how near the two bodies come (under 0 they are inside each other).
 --like: a clip people approved: joints fail only where they go further than it does. For a game's blows, whose wrists may do more than real ones.
 --eye: a game's camera, ahead,up in metres from the head bone: how straight each blow runs across the player's screen.
 --upper: the clip owns only chest and arms, legs and hips come from the game: they are not judged.
+--as: what the clip is meant to be, when that is something no clip shows by itself: a swipe rakes across and is no jab, a reaction keeps a crooked creature crooked, a limp is uneven, a dead man lies and is still.
+--turn: the game turns him on the spot by so many degrees (+ is to his left) in so many seconds while the clip plays: judged as it is seen in the world, where a planted foot stands still.
 --raise r: a gesture whose right hand sinks and rises, like a spell: how far, how fast, and whether the player sees it. Give --speed for the shortest length it is ever played at.
 --speed: how many times faster the game plays it. Frames, speeds, times and --hit are then the player's.
 --aimed: a walk for a game that holds chest and head to where the player aims. Then a chest that never turns is no fault, and hips turned far under it are named as known. Without it the upper body is free, and must live.
@@ -54,6 +56,14 @@ def own_limbs(c):
     return sorted(out)
 
 
+def hangs(c, most=4.):
+    """[(limb, cm over the floor, cm from the rest of him)] on the last frame: forearms and shins that nothing holds up. A dead limb lies on the floor or on him."""
+    end = {n: tuple(x[-1:] if hasattr(x, "__len__") else x for x in a) for n, a in capsules(c).items()}
+    own = lambda n: n.replace("forearm", "upperarm").replace("calf", "thigh")
+    rows = [(n, float(min(a[0][0, 1], a[1][0, 1]) - a[2]), float(min(gap(a, b)[0] for m, b in end.items() if m not in (n, own(n))))) for n, a in end.items() if n != own(n)]
+    return [r for r in rows if min(r[1:]) > most]
+
+
 def ways_back(c, rig, args):
     """Prints how the arms get from the swing to the idle in the game; the number of things that are wrong."""
     idle, bad = Clip.load(args.back), 0
@@ -100,12 +110,15 @@ def ways_back(c, rig, args):
 
 def main():
     ap = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter, description=__doc__)
-    ap.add_argument("clips", nargs="+"), ap.add_argument("--same"), ap.add_argument("--raise", dest="raised", choices="lr"), ap.add_argument("--since", type=float, default=0.), ap.add_argument("--back"), ap.add_argument("--back-at"), ap.add_argument("--back-seconds", type=float, default=.9), ap.add_argument("--meet", action="store_true"), ap.add_argument("--let-go", action="store_true"), ap.add_argument("--nearer", type=float), ap.add_argument("--home", action="store_true"), ap.add_argument("--low", type=float), ap.add_argument("--lead", choices="lr"), ap.add_argument("--rig"), ap.add_argument("--walk", action="store_true"), ap.add_argument("--hit"), ap.add_argument("--every", action="store_true"), ap.add_argument("--partner"), ap.add_argument("--like"), ap.add_argument("--eye"), ap.add_argument("--upper", action="store_true"), ap.add_argument("--aimed", action="store_true"), ap.add_argument("--speed", type=float, default=1.), ap.add_argument("--ends")
+    ap.add_argument("clips", nargs="+"), ap.add_argument("--same"), ap.add_argument("--as", dest="meant", choices=("swipe", "reaction", "limp", "death")), ap.add_argument("--turn"), ap.add_argument("--raise", dest="raised", choices="lr"), ap.add_argument("--since", type=float, default=0.), ap.add_argument("--back"), ap.add_argument("--back-at"), ap.add_argument("--back-seconds", type=float, default=.9), ap.add_argument("--meet", action="store_true"), ap.add_argument("--let-go", action="store_true"), ap.add_argument("--nearer", type=float), ap.add_argument("--home", action="store_true"), ap.add_argument("--low", type=float), ap.add_argument("--lead", choices="lr"), ap.add_argument("--rig"), ap.add_argument("--walk", action="store_true"), ap.add_argument("--hit"), ap.add_argument("--every", action="store_true"), ap.add_argument("--partner"), ap.add_argument("--like"), ap.add_argument("--eye"), ap.add_argument("--upper", action="store_true"), ap.add_argument("--aimed", action="store_true"), ap.add_argument("--speed", type=float, default=1.), ap.add_argument("--ends")
     args = ap.parse_args()
     rig, bad, explain = Rig(args.rig) if args.rig else None, 0, []
     like = checks.furthest(Clip.load(args.like)) if args.like else None
     for path in args.clips:
         c = Clip.load(path).played(args.speed)
+        if args.turn:
+            by, over = (float(x) for x in args.turn.split(","))
+            c = c.turned(by, 0, over)
         hit = [tuple(float(x) for x in r.split("-")) for r in args.hit.split(",")] if args.hit else None
         aim = args.aimed and checks.aimed(c) > 40                          # known, not passed: an approved clip does not raise this limit
         rows = checks.joint_report(c, hit, args.every, {k: v for k, v in like.items() if k != "back, turned"} if aim and like else like)
@@ -179,8 +192,9 @@ def main():
             print(f"  !! the {dict(l='left', r='right')[s]} {part} bursts and brakes at {at:.2f} s on the way back ({deg:.0f} deg/s up and down again): the elbow pops. Let the arm go home in one move: Performance.glide")
         for a, b, rests in checks.restarts(c):
             bad += 1
-            explain.append(f"the weapon's head stops and starts between {a:.2f} and {b:.2f} s")
-            print("  the weapon's head slows down and is pushed on again at " + ", ".join(f"{s:.2f} s ({v:.1f} m/s)" for s, v in rests) + ": one rest where the blow has run out and one hang before the next are enough, half a second or more apart")
+            what = checks.leader(c)
+            explain.append(f"the {what} stops and starts between {a:.2f} and {b:.2f} s")
+            print(f"  the {what} slows down and is pushed on again at " + ", ".join(f"{s:.2f} s ({v:.1f} m/s)" for s, v in rests) + ": a wind-up is one move into one hang. After a blow, one rest where the blow has run out and one hang before the next are enough, half a second or more apart")
         for n, s, deg in checks.strays(c):
             bad += 1
             print(f"  !! after {n} the weapon swings {deg:.0f} deg out of its own stroke by {s:.2f} s: a cut runs out the way it came. Look for a goal it cannot reach (through the floor, past the wrist)")
@@ -201,6 +215,17 @@ def main():
         if stops:
             bad += len(stops)
             print("  !! everything stands still at " + ", ".join(f"{a:.2f}-{b:.2f} s" for a, b in stops) + ": one pose repeated. Let the weapon sink on ever slower, and stop and start arms, chest and weapon one after the other")
+        else:
+            slow = checks.frozen(c, 5, .3)
+            explain += ["nearly still at " + ", ".join(f"{a:.2f}-{b:.2f} s" for a, b in slow) + ": a hold needs something that lives in it"] if slow else []
+        for n, v, least, most, unit in checks.meant(c, args.meant) if args.meant else []:
+            wrong = bool(least is not None and v < least or most is not None and v > most)
+            bad += wrong
+            print(f"  {'!! ' * wrong}as a {args.meant}: {n}: {v:.1f} {unit} (at {f'least {least}' if most is None else f'most {most}'})")
+        if args.meant == "death":
+            for n, floor, rest in hangs(c):
+                bad += 1
+                print(f"  !! as a death: {n} hangs in the air, {floor:.0f} cm over the floor and {rest:.0f} from the rest of him")
         if args.raised:
             drop, rise, hidden = checks.gathers(c, args.raised, *([[float(x) for x in args.eye.split(",")]] if args.eye else []))
             print(f"  the gathering hand: drops {drop:.0f} cm, rises at most {rise:.1f} m/s, out of the player's view {hidden:.2f} s")
@@ -283,6 +308,10 @@ def main():
             n = min(len(c), len(o))
             A, B = capsules(c), capsules(o)
             near = sorted(((g := gap(tuple(x[:n] if hasattr(x, "__len__") else x for x in a), tuple(x[:n] if hasattr(x, "__len__") else x for x in b)))[(i := int(np.argmin(g)))], na, nb, i / c.fps) for na, a in A.items() for nb, b in B.items())
+            for n, share, under in checks.seen_by(c, o):
+                print(f"  {n} as the partner sees it: in his picture for {share:.0f}% of the last .25 s, {under:.0f} deg under his eyes at the hit" + (": out of it by then, whatever the path; the wind-up has to tell him" if under > 40 else ""))
+                if share < 50:
+                    explain.append(f"{n}: the one who is struck hardly sees it come")
             print("  nearest to the partner: " + ", ".join(f"{a} - {b} {d:.1f} cm at {t:.2f} s" for d, a, b, t in near[:6]))
     print(f"\n{'FAILED: ' + str(int(bad)) + ' hard findings' + (', of them known: the trunk turned by the aim' if known else '') if bad else 'passed: now look at it from several sides'}" + (". To explain or to mend first: " + "; ".join(explain) if explain else ""))
     sys.exit(bool(bad))

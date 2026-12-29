@@ -56,7 +56,7 @@ map_ = script("rigs", "box_human.map.json")
 blender("test humanoid", "make_test_humanoid.py", box)
 blender("read its rig", "read_rig.py", box, rig, "--map", map_)
 run("a bad elbow is seen", python, "-B", "-c", f"import sys; sys.path.insert(0, {script('scripts')!r}); from numpy import array as a; from hak.arms import elbow_side as e; assert e(a([-18., -14, 16]), a([-2., -30, 26])) < -60 and e(a([21., -12, 12]), a([-3., -10, 18])) > 45 and abs(e(a([4., -27, 3]), a([1., -48, 16]))) < 20")
-CLIPS = {"punch": ("first_clip/punch.py", []), "walk": ("walk/walk.py", ["--walk"]), "run": ("run/run.py", []), "combo": ("sword_combo/sword_combo.py", []), "thrust": ("cut_thrust/cut_thrust.py", []), "heavy": ("two_handed/heavy_blow.py", []), "draw": ("draw/draw.py", [])}
+CLIPS = {"punch": ("first_clip/punch.py", []), "swipe": ("first_clip/swipe.py", ["--as", "swipe"]), "walk": ("walk/walk.py", ["--walk"]), "run": ("run/run.py", []), "combo": ("sword_combo/sword_combo.py", []), "thrust": ("cut_thrust/cut_thrust.py", []), "heavy": ("two_handed/heavy_blow.py", []), "draw": ("draw/draw.py", [])}
 names = [n for n in CLIPS if wanted(n)]
 wrote = together([(f"write {n}", python, script("examples", *CLIPS[n][0].split("/")), rig, o(f"{n}.npz")) for n in names])
 names = [n for n, good in zip(names, wrote) if good]
@@ -153,6 +153,9 @@ if wanted("combo"):
     blender("an arm before the ribs is free", "touch.py", "--rig", rig, "--need", "0", "--every", "4", "--around", on=o("combo.blend"))
     blender("grip", "grip_check.py", out, "--rig", rig, "--prop", "sword", "--hand", "r", "--frame", "40", on=o("combo.blend"))
     blender("pictures", "render.py", out, "--rig", rig, "--name", "combo", "--views", "side,front,hand_r,feet,eyes", "--every", "10", "--size", "200", on=o("combo.blend"))
+if "write throw" in good and all(map(wanted, ("punch", "swipe", "walk"))) and run("write a limp", python, script("examples", "walk", "walk.py"), rig, o("limp.npz"), "--limp", ".1"):
+    run("check it", python, script("scripts", "tools", "check.py"), o("limp.npz"), "--rig", rig, "--walk", "--as", "limp")
+    run("jabs, even limps, crooked backs, turns and the restless dead are seen", python, script("tests", "meant.py"), *(o(f"{n}.npz") for n in ("punch", "swipe", "walk", "limp", "throw_victim")))
 if "write throw" in good:
     run("check attacker", python, script("scripts", "tools", "check.py"), o("throw_attacker.npz"), "--rig", rig, "--partner", o("throw_victim.npz"))
     run("check victim", python, script("scripts", "tools", "check.py"), o("throw_victim.npz"), "--rig", rig, "--hit", ".6-4.2")

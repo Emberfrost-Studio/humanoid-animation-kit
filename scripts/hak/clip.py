@@ -85,6 +85,28 @@ class Clip:
         out.fps = fps
         return out
 
+    def turned(self, degrees, start, stop):
+        """The clip while the game turns the character on the spot, evenly in and out (SmoothStep), from `start` to `stop`: what is seen in the world. Write a turn in the world, feet planted, then .turned(-90, ...) takes the
+        game's turn out again: that is the clip to export. The other way round, a planted foot is dragged about."""
+        k = np.clip((self.t - start) / (stop - start), 0, 1)
+        way = np.radians(degrees) * k * k * (3 - 2 * k)
+        R = np.zeros((len(self), 3, 3))
+        R[:, 0, 0] = R[:, 2, 2] = np.cos(way)
+        R[:, 0, 2], R[:, 2, 0], R[:, 1, 1] = np.sin(way), -np.sin(way), 1
+        out = Clip()
+        out.__dict__.update(self.__dict__)
+        out.at, out.A = np.einsum("nij,npj->npi", R, self.at), np.einsum("nij,npjk->npik", R, self.A)
+        out.props = {n: {**p, "at": np.einsum("nij,nj->ni", R, p["at"]), "R": R @ p["R"]} for n, p in self.props.items()}
+        return out
+
+    def comes_to_rest(self, seconds=.4, lies=.4):
+        """The clip run down to a dead stop over `seconds`, then `lies` seconds without any motion: for a body that is dead. A simulation creeps on for ever."""
+        slow, start = seconds * self.fps, len(self) - 1 - seconds * self.fps / 2
+        i = np.arange(round(start + slow + lies * self.fps) + 1)
+        k = np.clip(i - start, 0, slow)
+        x = np.minimum(i, start) + k - k ** 2 / (2 * slow)
+        return self._seen(x, lambda s: float(np.interp(s * self.fps, x, i) / self.fps))
+
     def _seen(self, x, when):
         """Its frames at x (fractions between two frames are fine); when: an event's old second to its new one."""
         i = np.minimum(x.astype(int), len(self) - 2)
