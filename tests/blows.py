@@ -13,7 +13,7 @@ from hak.arms import elbow_side                                # noqa: E402
 from hak.body import Rig                                       # noqa: E402
 from hak.clip import Clip                                      # noqa: E402
 from hak.curves import RATE, carry_on, clock, key              # noqa: E402
-from hak.flow import REST, Arm, Goal, _Side                    # noqa: E402
+from hak.flow import REST, Arm, Goal, _Side, beyond            # noqa: E402
 from hak.gait import Plant, Stand                              # noqa: E402
 from hak.performance import Performance                        # noqa: E402
 from hak.search import follow, hand_way                        # noqa: E402
@@ -134,6 +134,10 @@ assert not checks.open_hands(c, rig) and not checks.empty_grips(c, rig), "a hand
 off_ = make()
 off_ = off_.arms({"r": Arm(spots=[Goal((0, 0, 0), off_.from_chest((-10, -5, 80)), 3)])}, say=False)
 assert off_["beyond"] and off_["beyond"][0][3] > 15, "a goal out of reach is named"
+edge = make()                                                  # two centimetres more than the arm: the collar bone may add them for a moment, not for a second
+wrist = np.array([q.at_point(rig.chest, rig.pivot["upperarm_r"]) for q in edge.poses]) + [0, 0, rig.upper + rig.fore + 2]
+named = [beyond(edge.poses, {"r": Arm(spots=[Goal((0, 0, 0), wrist, 3. * (abs(t - .5) < half))])}, t) for half in (.4, .1)]
+assert len(named[0]) == 1 and abs(named[0][0][3] - 2) < .5 and not named[1], named
 low = make()
 low = low.arms({"r": Arm(spots=[Goal(0, low.from_chest((-2, -45, 40)), 2)], ways=[Goal("bar", (0, -.95, .3), .6)], bar=(.42, .91, 0), rod=((-20, 96, 3),))}, say=False)
 assert low["aside"] and low["aside"][0][3] > 30, "a weapon asked through the floor goes elsewhere, and that is said"

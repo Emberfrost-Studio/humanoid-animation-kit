@@ -13,6 +13,7 @@ sys.path[:0] = [str(kit / "scripts"), str(kit / "scripts" / "tools")]
 from check import hangs                                        # noqa: E402
 from hak import checks                                         # noqa: E402
 from hak.arms import norm                                      # noqa: E402
+from hak.body import ry                                        # noqa: E402
 from hak.clip import Clip                                      # noqa: E402
 
 punch, swipe, walk, limp, victim = (Clip.load(p) for p in sys.argv[1:])
@@ -54,6 +55,34 @@ assert near[2] > 45 > 30 > far[2] and far[1] == 100 and away[1] < 30, (near, far
 # a crooked creature that a blow straightens
 bow = lambda *deg: N(axes=lambda n: np.array([[[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]] for a in np.radians(deg)]))
 assert not wrong(bow(33, 26, 20, 33), "reaction") and wrong(bow(33, 10, -2, 33), "reaction") and not wrong(bow(4, -8, 4), "reaction"), "stoop"
+
+# a calm stand does not hold its hands ready; hands laid together may be ahead of him
+
+
+def standing(ahead, apart=62.):
+    """Straight legs, both forearms so many degrees ahead, the knuckles so far apart."""
+    c, a = copy.deepcopy(walk), np.radians(ahead)
+    c.at, c.A = np.repeat(walk.at[:1], 5, 0), np.tile(np.eye(3), (5, len(walk.parts), 1, 1))
+    for s, g in (("l", 1), ("r", -1)):
+        elbow, hand, wrist = c.parts.index(f"forearm_{s}"), c.parts.index(f"hand_{s}"), np.array([0, -np.cos(a), np.sin(a)])
+        c.at[:, c.parts.index(f"calf_{s}")] = c.at[:, c.parts.index(f"thigh_{s}")] - [0, 42, 0]
+        c.at[:, hand] = c.at[:, c.parts.index("pelvis")] + [g * apart / 2, -5, 25 * np.sin(a)] - wrist * 9
+        c.at[:, elbow] = c.at[:, hand] - wrist * 26
+        c.A[:, hand] = np.column_stack([wrist, np.cross([g, 0, 0], wrist), [g, 0, 0]]) @ c.hand[s].T
+    return c
+
+
+assert not wrong(standing(4), "calm") and len(wrong(standing(28), "calm")) == 2 and not wrong(standing(28, 8), "calm"), checks.ready_arms(standing(28))
+
+# an elbow that jumps round the line from shoulder to wrist while the hand goes on
+rolled, k, a = copy.deepcopy(walk), walk.parts.index("upperarm_r"), np.radians(11)
+rolled.A[15:, k] = rolled.A[15:, k] @ np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+assert [s for s, *_ in checks.snaps(rolled)] == ["r"] and not checks.pops(rolled) and not any(map(checks.snaps, (walk, swipe, punch))), checks.snaps(rolled)
+
+# a shoulder pulled out of its sleeve to make the arm longer; the joints allow it, so nothing else sees it
+pulled = copy.deepcopy(walk)
+pulled.A[:, pulled.parts.index("clavicle_l")] = pulled.axes("chest") @ ry(-30)
+assert [x[0] for x in checks.pulled_shoulders(pulled)] == ["l"] and not any(map(checks.pulled_shoulders, (walk, swipe, punch))), checks.pulled_shoulders(pulled)
 
 # even steps are no limp
 assert not wrong(limp, "limp") and len(wrong(walk, "limp")) == 3, checks.meant(limp, "limp")

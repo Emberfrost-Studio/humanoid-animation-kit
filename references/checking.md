@@ -5,7 +5,7 @@ Cheapest first: numbers (a second), sheets (seconds), moving pictures, the engin
 **Judge a clip at the speed it is played at**, before the first look and again whenever that speed changes. Ask the game for the seconds on screen; `--speed` is the clip's length divided by them. A clip the game stretches to different lengths (a cast of .5 to 2 s) is judged at the **shortest**: what was calm in the long one is four times as fast there, and a quick drop that turns into a quick rise pops.
 
 ## 1. Numbers
-`python scripts/tools/check.py clip.npz --rig rig.json [--walk] [--hit a-b] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper] [--speed 1.5] [--ends idle.npz] [--same old.npz --since 1.2] [--as swipe|reaction|limp|death] [--turn 90,.63] [--back idle.npz]`
+`python scripts/tools/check.py clip.npz --rig rig.json [--walk] [--hit a-b] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper] [--speed 1.5] [--ends idle.npz] [--same old.npz --since 1.2] [--as swipe|reaction|limp|death|calm] [--turn 90,.63] [--back idle.npz]`
 
 - `--like`: a clip people approved. Joints then fail only where they go further than it does. A game's blow may bend a wrist more than a real one, but there is a point where it looks insane, and an approved clip says where.
 - `--eye ahead,up`: the game's camera in metres from the head bone. Prints each blow's way across the player's screen.
@@ -23,6 +23,7 @@ Cheapest first: numbers (a second), sheets (seconds), moving pictures, the engin
 | `!!` joint beyond a real body | none | move the body or the goal, not the limit. One or two frames up to 3 deg over in a strike are let through |
 | `~` with strain | short, and only in fast moves | an idle or hold should have none at wrist and forearm |
 | elbow turned in or out | not `!!`; "held in an odd place": none for a free arm | give that arm an `elbow` goal, or move the hand: a hand far across the belly drags the elbow in front of the chest. Two hands on a haft may be out 45-65 |
+| a shoulder held ahead | none (fails) over 22 deg for .3 s | the arm is too short for its goal: lean and turn the chest, or bring the goal nearer |
 | elbows' side | two hands on one handle: never under -10 or over 155 (fails), 45-110 in the strikes. A free arm may pass there for a moment. A hand behind the shoulder (a sword drawn from the back) and a raised one are judged by the body's own side | `elbow=[Goal(None, p.elbow_out("l", wrist, 80), 6)]` for that arm, see swings-and-combos.md |
 | open hands on a handle | none (fails) | `p.fingers(side, (0, "grip", 0))`; close .15 s before it takes hold |
 | handles in the hand | ok in every frame (fails) | the fist's spot (`rig.hand[s].fist`) or the finger set is wrong for this handle. The line must lie 1.6-4.5 cm out of the palm's bones with the fingers round it; then `grip_check.py` for the skin, and look at its four pictures |
@@ -34,6 +35,7 @@ Cheapest first: numbers (a second), sheets (seconds), moving pictures, the engin
 | elbows differ, left and right (walks) | at least 1.5 deg | exact mirrors look like a machine: `--uneven` |
 | head goes from side to side (walks) | at most 5 cm, 1 where a rig pins the head | less `hips toward`, less leaning of the chest |
 | thigh swings further than from lift-off to landing (walks) | under 30 deg, at most 42 | the leg kicks up and comes back: a calmer thigh, a lower foot |
+| an elbow jumps while the hand goes on | none (fails): an upper arm that turns over 4 deg in one frame, three times as much as around it | the arm went over from hanging to being led while an offset was already on; or it is nearly straight there, where the elbow has no side: bring the hand nearer |
 | joints that stutter | none in a walk (`--walk` fails on a knee over 40 deg/s); in a blow, only at the hit or as a foot lands | the ankle's height taken from the lowest point of the foot; hips that hit the end of a leg; two keys fighting |
 | the weapon's head, or an empty hand, slows down and is pushed on again | none (fails). In the first wind-up only the hang; between two blows one rest where the blow has run out and one hang, .6 s or more apart | separate keys for run-out, lift and cock: one way, see swings-and-combos.md |
 | the weapon swings out of its own stroke | none (fails) over 35 deg while it runs out | a goal through the floor or past the wrist; read the solver's notes |
@@ -88,6 +90,7 @@ Two clips can both be clean and the body still snap where they meet: nobody wrot
 
 - `@from-to`: the seconds of a clip that play before the next blends in. Take the game's own blend times, and the moments where a player really can cut in: early, late, in the middle of a step.
 - `--over swing.npz@.3-1.6=2.0`: a swing of the upper body over walking legs, from second 2 on. `--freeze`: the game stops the old clip first. `--soft`: a blend that starts and stops gently; engines blend evenly unless told otherwise, and an even blend pushes a far-off hand to full speed within one frame.
+- `--in-place`: clips that play on the spot (kneeling down, a cast, a cancelled action). Without it he is carried on by his hips' speed, and two planted feet were said to slide 8 to 15 cm that stood still in the game.
 - It counts only what the join adds; a runner's hard landing is his own. It fails a jolt (hips .5 cm, head .8, limbs 1.5, a weapon's tip 3, more than either clip has there), a joint that brakes and goes on, a foot sliding over 7 cm while both clips have it planted, a limb in the body, a foot under the floor.
 - **The limits lie between joins measured as good and as bad** (a walk into a brisker one in step: hands .5 cm, feet 6; half a step off: feet 4.5 cm of jolt, 46 of slide). No director has judged them yet: when one does, move them.
 - Cures, in this order: another moment to leave or enter, where feet and hands already agree; the next clip starting in the stance the last one ends in; a longer or gentler blend. A blend never cures feet that stand elsewhere: it only slides them slowly.

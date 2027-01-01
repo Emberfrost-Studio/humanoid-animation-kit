@@ -22,6 +22,8 @@ Curl of a fist (knuckle, middle, tip joint): round a sword grip 55-68, 82-85, 48
 ## Hands without a weapon
 - Give a hand .15-.25 s to open or close. Begin to open before it arrives. Never change in one frame.
 - Reaching: the forearm does it, the wrist stays nearly straight. Let the hand come to the thing, **then** close.
+- **A long reach comes from the body.** Turn and lean the chest into it and put the goal where the elbow stays bent. A hand held out at the arm's full length takes its last centimetres from the collar bone, and the shoulder comes 10 cm out of the armour: turned down as an arm going through the breastplate. `check.py` fails it, and the solver names a goal held out of reach before it starts.
+- A free hand held before the chest gets its goal from the chest (`p.from_chest(...)`), never from the room: the chest leaned forward 10 cm and a forearm that stood still ended inside the breastplate. Then `touch.py --around` on the bulkiest armour (checking.md, 1b), and look: a hand wholly under a plate reads as touching it.
 - Fingers never move together; ripple them by 1-9 frames.
 - A free hand has a job in every pose: guard, balance, pointing the attention. A forgotten free hand hangs like a glove. In a one-handed blow it is thrown back as the weapon goes out.
 - Two hands that meet must press against a common plane, not pass each other.
@@ -31,6 +33,7 @@ Curl of a fist (knuckle, middle, tip joint): round a sword grip 55-68, 82-85, 48
 |---|---|
 | drinking, 2.5 s | rim at the lips .65 s, empty 1.75, back 2.5; bottle tilts 86 to 126 deg with small returns between gulps; trunk leans 7 deg at most. Key the rim at the mouth and derive the hand |
 | throwing something small | wind-up .3 s (chest 24 deg round, 5 back), throw .55 s, let go .1 s into it, hand about 15 m/s and still going forward after it |
+| pouring something out, kneeling | one knee down in 1.4 s, 10 s in all, up again in 2. The bottle tips over 91 deg in .9 s, and forearm and elbow turn it: the wrist bent 14 deg at up to 59 deg/s; 38 at 121 was turned down as "a bit much". It goes on tipping slowly (to 129) while it empties. Give the mouth the goal and derive the hand; a round thing also needs the fingers' way (one `Goal((1, 0, 0), ...)` in `ways`), or the hand rolls round it and back |
 | shield | up in .25 s; a blocked blow pushes it back 10 cm in 4 frames, recovered by .4 s. Roll a round shield until the knuckles line up with the forearm |
 | lantern | hangs on its own pivot about the wire and swings as a pendulum (about 1 Hz); no fixed grip stays plumb in both a low and a raised hold |
 | bow | bow arm 95-98% straight, wrist straight, drawing fist under the jaw, that elbow in line with the arrow. Drive the string from the arrow's nock, never key it. After the loose the bow fist jumps ahead, then rocks back |

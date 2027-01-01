@@ -1,9 +1,10 @@
 """Plays several clips one after another as a game does, blends included, and says where two of them do not go together: a jolt, a joint that brakes and goes on, a planted foot that slides, a limb through the body. Fails (exit code 1) on any.
 
-    python sequence.py idle.npz@0-1 walk.npz@0-2.4 swing.npz idle.npz@0-1 [--fade .2] [--fades .15,.1,.3] [--soft] [--freeze] [--over swing.npz@.3-1.6=2.0] [--rig rig.json] [--out whole.npz]
+    python sequence.py idle.npz@0-1 walk.npz@0-2.4 swing.npz idle.npz@0-1 [--fade .2] [--fades .15,.1,.3] [--soft] [--freeze] [--in-place] [--over swing.npz@.3-1.6=2.0] [--rig rig.json] [--out whole.npz]
 clip@from-to: seconds of the clip that play before the next one blends in. Without it a loop goes round twice and another clip plays until the next blend just fits before its end. A clip of one pose stands for as long as you say (1 s).
 --fade: how long the game blends into each next clip; --fades: one for every join. The old clip runs on under the blend, --freeze: it stands still, as in a game that stops the action first.
 --soft: the blend starts and stops gently; without it evenly, as engines do by themselves. When a join fails only without it, that is said.
+--in-place: the clips play on the spot round one point (kneeling down, a cast, a block), so his hips go from place to place in the blend. Without it he is carried on by his hips' speed, right for clips that travel.
 --over: a swing of the upper body laid over the sequence from that second on, while the legs go on. --over-fade in,out; --over-from: the lowest part it owns.
 --out: the whole as one clip, to bake and look at. Look at it: a number finds the place, the eye judges it.
 A second hand on a long handle is put back by the game after the blend; that is check.py --back, not this."""
@@ -48,7 +49,7 @@ def play(args, soft):
         whole = (len(c) - 1) / c.fps
         after = fades[k] if k < len(fades) else 0
         parts.append((c, a, b if b is not None else 2 * whole if c.loop else 1. if len(c) == 1 else whole - (0 if args.freeze else after), fades[k - 1] if k else 0))
-    c, meet = sequence.chain(parts, args.fps, soft, args.freeze)
+    c, meet = sequence.chain(parts, args.fps, soft, args.freeze, args.in_place)
     for text in args.over or ():
         clip, _, at = text.rpartition("=")
         top, a, b = item(clip)
@@ -65,6 +66,7 @@ def main():
     ap.add_argument("--fades")
     ap.add_argument("--soft", action="store_true")
     ap.add_argument("--freeze", action="store_true")
+    ap.add_argument("--in-place", action="store_true")
     ap.add_argument("--over", action="append")
     ap.add_argument("--over-fade", default=".15,.2")
     ap.add_argument("--over-from", default="spine_1")

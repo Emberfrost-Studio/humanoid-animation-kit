@@ -184,8 +184,9 @@ def _touch(p, a, b):
     return np.sqrt(((p - a[:, None] - d[:, None] * u[..., None]) ** 2).sum(-1) + 1e-9)
 
 
-def beyond(poses, arms, t, both=None, least=3., collar=4.):
-    """[(side, from, to, cm)]: where the goals ask a hand further from its shoulder than the arm is long. Known before anything is solved, from the goals alone. collar: what the collar bone can add."""
+def beyond(poses, arms, t, both=None, least=3., collar=4., held=.5):
+    """[(side, from, to, cm)]: where the goals ask a hand further from its shoulder than the arm is long. Known before anything is solved, from the goals alone. collar: what the collar bone can add for a moment.
+    A place asked for longer than `held` seconds must lie within the arm alone: a collar bone that stays at its end pulls the shoulder out of the sleeve."""
     rig, N, out = poses[0].rig, len(poses), []
     rows = lambda v: np.broadcast_to(np.asarray(v, float), (N, 3))
     way = {s: next((norm(rows(g.where)) for g in a.ways if isinstance(g.what, str)), None) for s, a in arms.items()}
@@ -199,9 +200,11 @@ def beyond(poses, arms, t, both=None, least=3., collar=4.):
                 if np.isscalar(what) and way[s] is not None:
                     at, what = at - way[s] * what, 0
                 hand = np.linalg.norm(rig.hand[s].fist) + abs(what) if np.isscalar(what) else np.linalg.norm(what)
-                far = np.maximum(far, (np.linalg.norm(at - S, axis=1) - hand - collar - rig.upper - rig.fore) * (much > max(.25, .8 * much.max())))      # a contact counts at its own moment, not while its goal still flies by
-        on = np.flatnonzero(far > least)
-        out += [(s, float(t[r[0]]), float(t[r[-1]]), float(far[r].max())) for r in (np.split(on, np.flatnonzero(np.diff(on) > 12) + 1) if len(on) else [])]
+                far = np.maximum(far, (np.linalg.norm(at - S, axis=1) - hand - rig.upper - rig.fore) * (much > max(.25, .8 * much.max())))      # a contact counts at its own moment, not while its goal still flies by
+        runs = lambda on: np.split(on, np.flatnonzero(np.diff(on) > 12) + 1) if len(on) else []
+        long = [r for r in runs(np.flatnonzero(far > 0)) if t[r[-1]] - t[r[0]] > held]
+        short = [r for r in runs(np.flatnonzero(far > collar + least)) if not any(k[0] <= r[0] <= k[-1] for k in long)]
+        out += [(s, float(t[r[0]]), float(t[r[-1]]), float(far[r].max()) - own) for rs, own in ((long, 0), (short, collar)) for r in rs]
     return out
 
 

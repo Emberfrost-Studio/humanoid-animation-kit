@@ -1,4 +1,5 @@
 """sequences.py <walk_brisk.npz> <walk.npz> <combo.npz>: playing clips one after another adds nothing of its own, and the measures tell a join in step from one that is not."""
+import copy
 import sys
 from pathlib import Path
 
@@ -24,6 +25,15 @@ row = sequence.joins(c, meet)[0]
 assert row["jolts"][0][1] > 20 and abs(row["jolts"][0][2] - 1.2) < .03, row["jolts"][0]
 hips = c.place("pelvis")                                        # it goes on from where it is, never back to the start of the next clip
 assert np.linalg.norm(np.diff(hips, axis=0)[:, [0, 2]], axis=1).max() < 5
+# two clips on the spot, one with the hips 10 cm further ahead over the same feet, and a ball no hand holds: played on the spot the feet stay; carried by the hips' speed they would slide those 10 cm
+stand = copy.deepcopy(walk)
+stand.A, stand.at = np.repeat(walk.A[:1], 61, 0), np.repeat(walk.at[:1], 61, 0)
+stand.fingers, stand.down, stand.loop = {n: np.repeat(v[:1], 61, 0) for n, v in walk.fingers.items()}, {s: np.ones(61, bool) for s in "lr"}, False
+stand.props = {"ball": dict(kind="ball", hand="", size=[5.], at=np.zeros((61, 3)), R=np.tile(np.eye(3), (61, 1, 1)))}
+lean = copy.deepcopy(stand)
+lean.at[:, [i for i, n in enumerate(stand.parts) if not n.startswith(("foot", "toe"))]] += [0, 0, 10]
+slides = {on_spot: max(sequence.joins(*sequence.chain([(lean, 0, .5, 0), (stand, 0, 1, .3)], in_place=on_spot))[0]["slide"].values()) for on_spot in (True, False)}
+assert slides[True] < .5 and slides[False] > 9, slides
 low, _ = sequence.chain([(walk, 0, 4.8, 0)])
 c, meet = sequence.over(low, combo, .3, 1.6, 1.)
 legs = [i for i, n in enumerate(c.parts) if n.startswith(("pelvis", "thigh", "calf", "foot", "toe"))]

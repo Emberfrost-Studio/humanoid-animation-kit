@@ -101,7 +101,9 @@ Down: .8 s a step, on the ball with the toes 20 deg down, heel follows in .25 s;
 
 ## Idles
 - 6-8 s, 2-3 breaths, one shift of weight. Hips 2 cm sideways, 6 mm up and down, chest 2 deg a breath, in quicker than out (about 42:50). Add one look and a slow drift on every channel.
-- Elbows bent 24 deg, not hanging straight and not held.
+- **A calm stand rests its hands.** Upper arms straight down, elbows bent 14-18 deg, forearms at most 15 ahead (`p.hanging("l")` is that arm); or the hands lie on something: on each other low in front, on the thigh, on the belt. Bent 29 and 18 with the forearms 28 and 22 ahead and nothing under the hands was seen as "arms are in combat position ready to fight", though both hands were at hip height. `check.py --as calm`.
+- **A hand that lies on the body must touch it as it is drawn.** Measure against the outermost layer (armour, skirt), at several nearby points: the single nearest one can be the inner side of a skirt and says "touching" at 1-2 cm of air. Then let the hand ride on that part.
+- Hands that come together: the under one leads by .1-.3 s, both stay bent and a little ahead of the belly on the way, the upper one lands last.
 - Rare variants (a look over the shoulder, a stretch) start and end on the idle's first frame.
 - Frozen is the worst fault: nothing should ever have exactly zero speed for more than a frame or two.
 

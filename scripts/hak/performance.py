@@ -80,9 +80,9 @@ class Performance:
         """Places given from the middle between the shoulders in the chest's axes (left, up, forward; cm) as world rows. The natural way to write a hand's path: it goes with the trunk."""
         return self.spot("chest", self.rig.shoulders) + self.turned("chest", v)
 
-    def hanging(self, s, ahead, bend, out=7., into=None, palm=None, calm=.4, much=1.4, loose=0., face=None, sway=0.):
+    def hanging(self, s, ahead=0., bend=14., out=7., into=None, palm=None, calm=.4, much=1.4, loose=0., face=None, sway=0.):
         """An Arm that hangs and swings from the shoulder. ahead: how far the upper arm swings ahead of straight down; bend: the elbow, degrees, numbers or rows.
-        A calm walk: ahead -8 to 8, bend 18 to 27; a filmed brisk walk swings 15 to 40 at the elbow and looked too cheerful for most characters.
+        Left out, both are those of a calm stand: `p.hanging("l")`. A calm walk: ahead -8 to 8, bend 18 to 27; a filmed brisk walk swings 15 to 40 at the elbow and looked too cheerful for most characters.
         out: how far the upper arm stands off the side; into: how far the forearm leans back in, both degrees; palm: how far the palm turns to the back, 0 = it looks at the thigh; a number or rows. loose: how loosely the hand hangs: 0 holds it in line with the forearm, one stiff piece; 1 lets it follow later and swing further, as a relaxed hand in a walk does; 2 clearly so. sway: degrees the whole arm swings to his left, rows: walking sideways both arms drift that way as the left foot lands and back as the right one does. face: degrees the arms' own ahead is turned, the chest's; without it the hips'. The hand must pass BESIDE the thigh and its trousers: measure with scripts/blender/touch.py."""
         g, n, rad = 1 if s == "l" else -1, len(self.t), np.radians
         into = 3 + .55 * (np.asarray(ahead, float) + 10) - (np.asarray(out, float) - 7) if into is None else into

@@ -1,12 +1,12 @@
 """Prints everything hak/checks.py can say about clips, and fails (exit code 1) when something is beyond a real body.
 
-    python check.py clip.npz [more.npz] [--rig rig.json] [--walk] [--hit .55-.70] [--every] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper] [--speed 1.5] [--ends idle.npz] [--same old.npz --since 1.2] [--aimed] [--as swipe|reaction|limp|death] [--turn 90,.63] [--back idle.npz [--back-at 1.2,2.4-2.9] [--back-seconds .9] [--meet | --let-go | --nearer 155] [--home [--low 2.5]]]
+    python check.py clip.npz [more.npz] [--rig rig.json] [--walk] [--hit .55-.70] [--every] [--partner other.npz] [--like approved.npz] [--eye .02,.07] [--upper] [--speed 1.5] [--ends idle.npz] [--same old.npz --since 1.2] [--aimed] [--as swipe|reaction|limp|death|calm] [--turn 90,.63] [--back idle.npz [--back-at 1.2,2.4-2.9] [--back-seconds .9] [--meet | --let-go | --nearer 155] [--home [--low 2.5]]]
 Any Python 3.10+ with numpy; Blender brings one: <blender>/<version>/python/bin/python. --hit: a time in which he is thrown about, or several (1.0-1.2,2.8-4); joints may be whipped faster then, and points may jump.
 --partner: a second person in the same space: how near the two bodies come (under 0 they are inside each other).
 --like: a clip people approved: joints fail only where they go further than it does. For a game's blows, whose wrists may do more than real ones.
 --eye: a game's camera, ahead,up in metres from the head bone: how straight each blow runs across the player's screen.
 --upper: the clip owns only chest and arms, legs and hips come from the game: they are not judged.
---as: what the clip is meant to be, when that is something no clip shows by itself: a swipe rakes across and is no jab, a reaction keeps a crooked creature crooked, a limp is uneven, a dead man lies and is still.
+--as: what the clip is meant to be, when that is something no clip shows by itself: a swipe rakes across and is no jab, a reaction keeps a crooked creature crooked, a limp is uneven, a dead man lies and is still, a calm stand does not hold its hands ready to fight.
 --turn: the game turns him on the spot by so many degrees (+ is to his left) in so many seconds while the clip plays: judged as it is seen in the world, where a planted foot stands still.
 --raise r: a gesture whose right hand sinks and rises, like a spell: how far, how fast, and whether the player sees it. Give --speed for the shortest length it is ever played at.
 --speed: how many times faster the game plays it. Frames, speeds, times and --hit are then the player's.
@@ -110,7 +110,7 @@ def ways_back(c, rig, args):
 
 def main():
     ap = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter, description=__doc__)
-    ap.add_argument("clips", nargs="+"), ap.add_argument("--same"), ap.add_argument("--as", dest="meant", choices=("swipe", "reaction", "limp", "death")), ap.add_argument("--turn"), ap.add_argument("--raise", dest="raised", choices="lr"), ap.add_argument("--since", type=float, default=0.), ap.add_argument("--back"), ap.add_argument("--back-at"), ap.add_argument("--back-seconds", type=float, default=.9), ap.add_argument("--meet", action="store_true"), ap.add_argument("--let-go", action="store_true"), ap.add_argument("--nearer", type=float), ap.add_argument("--home", action="store_true"), ap.add_argument("--low", type=float), ap.add_argument("--lead", choices="lr"), ap.add_argument("--rig"), ap.add_argument("--walk", action="store_true"), ap.add_argument("--hit"), ap.add_argument("--every", action="store_true"), ap.add_argument("--partner"), ap.add_argument("--like"), ap.add_argument("--eye"), ap.add_argument("--upper", action="store_true"), ap.add_argument("--aimed", action="store_true"), ap.add_argument("--speed", type=float, default=1.), ap.add_argument("--ends")
+    ap.add_argument("clips", nargs="+"), ap.add_argument("--same"), ap.add_argument("--as", dest="meant", choices=("swipe", "reaction", "limp", "death", "calm")), ap.add_argument("--turn"), ap.add_argument("--raise", dest="raised", choices="lr"), ap.add_argument("--since", type=float, default=0.), ap.add_argument("--back"), ap.add_argument("--back-at"), ap.add_argument("--back-seconds", type=float, default=.9), ap.add_argument("--meet", action="store_true"), ap.add_argument("--let-go", action="store_true"), ap.add_argument("--nearer", type=float), ap.add_argument("--home", action="store_true"), ap.add_argument("--low", type=float), ap.add_argument("--lead", choices="lr"), ap.add_argument("--rig"), ap.add_argument("--walk", action="store_true"), ap.add_argument("--hit"), ap.add_argument("--every", action="store_true"), ap.add_argument("--partner"), ap.add_argument("--like"), ap.add_argument("--eye"), ap.add_argument("--upper", action="store_true"), ap.add_argument("--aimed", action="store_true"), ap.add_argument("--speed", type=float, default=1.), ap.add_argument("--ends")
     args = ap.parse_args()
     rig, bad, explain = Rig(args.rig) if args.rig else None, 0, []
     like = checks.furthest(Clip.load(args.like)) if args.like else None
@@ -145,11 +145,18 @@ def main():
             print("  !! " + ", ".join(f"the {n} jumps at {t:.2f} s" for n, t, _ in jumps) + ": start earlier and arrive softer. If something strikes him there, say so with --hit")
         explain += [f"{len(pops) - len(jumps)} pops"] if len(pops) > len(jumps) else []
         caught = [x for x in checks.hitches(c, hit) if x[0] not in legs]
+        turned = checks.snaps(c, hit)
+        bad += len(turned)
+        if turned:
+            print("  !! an elbow jumps while the hand goes on: " + ", ".join(f"{dict(l='left', r='right')[s]} {t:.2f} s ({v:.0f} deg in one frame)" for s, t, v in turned) + ". The arm went from one way of solving to another, or was nearly straight, where the elbow has no side")
         print("  joints that stutter: " + (", ".join(f"{dict(l='left', r='right')[s]} {j} {t:.2f} s ({v:.0f} deg/s lost and got back)" for j, s, t, v in caught[:8]) or "none"))
         if args.walk:                                              # nothing hits him in a walk: his knees have no excuse
             bad += sum(j == "knee" for j, *_ in caught)
         elif any(v > 60 for *_, v in caught):
             explain.append(f"{sum(v > 60 for *_, v in caught)} times a joint stutters")
+        for s, a, b, ahead in checks.pulled_shoulders(c):
+            bad += 1
+            print(f"  !! the {dict(l='left', r='right')[s]} shoulder is held {ahead:.0f} deg ahead, {a:.2f}-{b:.2f} s: it is pulled out of its sleeve to make the arm longer. Lean and turn the chest into the reach, or bring the goal nearer, until the elbow stays bent")
         odd = checks.odd_elbows(c)
         print("  elbows held in an odd place: " + (", ".join(f"{dict(l='left', r='right')[s]} {'out' if v > 0 else 'in'} {abs(v):.0f} deg {a:.2f}-{b:.2f} s" for s, a, b, v in odd) or "none"))
         explain += [f"{len(odd)} times an elbow held in an odd place"] if odd else []

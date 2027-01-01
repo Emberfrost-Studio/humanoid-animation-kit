@@ -154,6 +154,19 @@ def pops(c, hit=None, ratio=6, least=1.0):
     return out
 
 
+def snaps(c, hit=None, least=4., ratio=3.):
+    """[(side, second, degrees)]: single frames in which an upper arm turns far more than just before and after. The hand may go on evenly while the elbow jumps round the line from shoulder to wrist: `pops` looks at hands and sees nothing."""
+    out = []
+    for s in "lr":
+        A = c.axes(f"upperarm_{s}")
+        d = np.degrees(np.arccos(np.clip((np.einsum("nij,nij->n", A[:-1], A[1:]) - 1) / 2, -1, 1)))
+        for i in range(len(d)):
+            near = np.r_[d[max(0, i - 4):max(0, i - 1)], d[i + 2:i + 5]]
+            if d[i] > least and len(near) and d[i] > ratio * near.max() and d[i] >= d[max(0, i - 1):i + 2].max() and not struck(hit, (i + 1) / c.fps):
+                out.append((s, (i + 1) / c.fps, float(d[i])))
+    return out
+
+
 def hitches(c, hit=None, least=40, within=.14):
     """[(joint, side, second, degrees a second)]: a knee, elbow or wrist that is braked and goes on again (or gets a push) in the middle of one movement. Too small and too short to see as a jump in `pops`,
     but the eye calls it popping. A smooth movement speeds up once and slows down once. The number is how much speed it loses and gets back. A hit is allowed one."""
@@ -236,6 +249,20 @@ def rest_share(c, slow=.5):
         x = np.einsum("nji,nj->ni", c.axes("chest"), c.place(f"hand_{s}") - c.place("chest"))
         v = np.linalg.norm(np.diff(x, axis=0), axis=1) * c.fps / 100
         out[s] = float((v < slow).mean())
+    return out
+
+
+def pulled_shoulders(c, ahead=22, seconds=.3):
+    """[(side, from, to, degrees)]: a collar bone held at its end ahead, so that the arm is a little longer. The joints allow it and the hand arrives, but the shoulder comes out of sleeve and armour.
+    A reach that was turned down stood 31 ahead for 2.8 s; blows, walks and poses people kept pass 22 for .07 s at most. How far up says nothing: a liked chop over the head has 33."""
+    out = []
+    for s, g in (("l", 1), ("r", -1)):
+        v = np.einsum("nji,nj->ni", c.axes("chest"), c.axes(f"clavicle_{s}")[..., 0] * g)
+        a = np.degrees(np.arcsin(np.clip(v[:, 2], -1, 1)))
+        on = np.flatnonzero(a > ahead)
+        for r in np.split(on, np.flatnonzero(np.diff(on) > 2) + 1) if len(on) else []:
+            if (r[-1] - r[0]) / c.fps >= seconds:
+                out.append((s, r[0] / c.fps, r[-1] / c.fps, float(a[r].max())))
     return out
 
 
@@ -590,13 +617,31 @@ def seen_by(c, other, ahead=.02, up=.07, fov=80., scale=88., before=.25):
     return out
 
 
+def ready_arms(c):
+    """{side: (degrees the forearm points ahead of straight down, on average, share of the time the hand rests on the other arm or its own thigh)}. A free hand held ahead of him reads as "ready to fight", however low it is."""
+    out, tip = {}, {s: c.place(f"hand_{s}") + c.own(s)[..., 0] * 9 for s in "lr"}
+
+    def off(p, a, b):
+        d = b - a
+        return np.linalg.norm(p - a - d * np.clip(dot(p - a, d) / dot(d, d), 0, 1)[:, None], axis=1)
+    for s, o in ("lr", "rl"):
+        f = np.einsum("nji,nj->ni", c.axes("pelvis"), c.place(f"hand_{s}") - c.place(f"forearm_{s}"))
+        ahead = np.degrees(np.arctan2(f[:, 2], -f[:, 1]))
+        in_front = np.einsum("nji,nj->ni", c.axes("pelvis"), tip[s] - c.place(f"thigh_{s}"))[:, 2] > 8
+        rests = (off(tip[s], c.place(f"forearm_{o}"), tip[o]) < 14) | (in_front & (off(tip[s], c.place(f"thigh_{s}"), c.place(f"calf_{s}")) < 18))
+        out[s] = float(ahead[~rests].mean()) if (~rests).any() else 0., float(rests.mean())
+    return out
+
+
 def meant(c, what):
-    """[(what, value, least, most, unit)] for a clip that is meant to be a "swipe", a "reaction", a "death" or a "limp": what makes it one. None: no limit on that side."""
+    """[(what, value, least, most, unit)] for a clip that is meant to be a "swipe", a "reaction", a "death", a "limp" or a "calm" stand: what makes it one. None: no limit on that side."""
     if what == "swipe":                                        # a claw or a fist that is to rake sideways, and shoots straight at the target first, is a jab
         return [row for n, way, corner in across(c) for row in ((f"{n}: goes across the line he looks along", way, 45, None, "deg"), (f"{n}: sharpest corner in the strike", corner, None, 70 if leader(c).endswith(" tip") else 45, "deg in 1/30 s"))]
     if what == "reaction":                                     # a blow that straightens a crooked creature turns it into another one
         lean = np.degrees(np.arccos(np.clip(c.axes("chest")[:, 1, 1], -1, 1))) * np.sign(c.axes("chest")[:, 2, 1])
         return [("of his own stoop is left at the least", float(100 * lean.min() / lean[0]), 50, None, "%")] if lean[0] > 15 else []
+    if what == "calm":                                         # "arms are in combat position ready to fight": forearms 28 and 22 degrees ahead with nothing under the hands; 3 and 2 read as relaxed
+        return [(f"{dict(l='left', r='right')[s]} forearm points ahead with the hand in the air", v, None, 15, "deg") for s, (v, rests) in ready_arms(c).items()]
     if what == "limp":
         land, down = landings(c), {s: np.asarray(c.down[s][:-1], bool) for s in "lr"}
         if not c.loop or any(len(v) != 1 for v in land.values()):

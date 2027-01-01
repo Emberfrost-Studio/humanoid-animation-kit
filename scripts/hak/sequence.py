@@ -39,6 +39,11 @@ def _cut(c, start, seconds, fps, freeze=None):
     return out
 
 
+def _holder(c, p):
+    """The part a prop goes with: the hand that holds it, or the hips for one no hand holds."""
+    return c.part(f"hand_{p['hand']}" if p["hand"] else "pelvis")
+
+
 def _local(c, i, up):
     """One frame as turns and places against the part above; the hips against the world. Weapons against the hand that holds them."""
     A, at = c.A[i], c.at[i]
@@ -46,7 +51,7 @@ def _local(c, i, up):
     x = [at[k] if u < 0 else A[u].T @ (at[k] - at[u]) for k, u in enumerate(up)]
     held = {}
     for n, p in c.props.items():
-        H = c.part(f"hand_{p['hand']}")
+        H = _holder(c, p)
         held[n] = A[H].T @ p["R"][i], A[H].T @ (p["at"][i] - at[H])
     return R, x, held, {b: v[i] for b, v in c.fingers.items()}
 
@@ -64,7 +69,7 @@ def _write(like, frames, up, fps, props):
     c.fingers = {b: np.array([f[3][b] for f in frames]) for b in frames[0][3]}
     c.props = {}
     for n, p in props.items():
-        last, H = next(f[2][n] for f in frames if n in f[2]), c.part(f"hand_{p['hand']}")
+        last, H = next(f[2][n] for f in frames if n in f[2]), _holder(c, p)
         R, at = [], []
         for i, f in enumerate(frames):
             last = f[2].get(n, last)
@@ -85,9 +90,10 @@ def share(n, soft=False):
     return x * x * (3 - 2 * x) if soft else x
 
 
-def chain(parts, fps=60, soft=False, freeze=False):
+def chain(parts, fps=60, soft=False, freeze=False, in_place=False):
     """parts: [(clip, from, to, fade)], seconds in the clip's own time and how long the game blends into it. (the whole as one clip, [dict(name, start, stop, own)] where they meet; own: what each clip does there by itself).
-    The blend into the next begins at `to`; the old clip runs on under it, or stands still (freeze: a game that stops the action first)."""
+    The blend into the next begins at `to`; the old clip runs on under it, or stands still (freeze: a game that stops the action first).
+    in_place: every clip plays round one fixed point, as a game does with a man who does not walk; his hips are blended from place to place. Otherwise he is carried on by the blended speed."""
     first = parts[0][0]
     for c, *_ in parts:
         if c.parts != first.parts or c.rig_name != first.rig_name:
@@ -119,12 +125,14 @@ def chain(parts, fps=60, soft=False, freeze=False):
                 down[s].append(on[s])
         old, old_down, old_jolts, most_old = (new, np.diff(hips, axis=0) * [1, 0, 1], most), planted, by_itself, most
     whole = _write(first, frames, up, fps, props)
+    whole.down, whole.name = {s: np.array(v) for s, v in down.items()}, "sequence"
+    if in_place:
+        return whole, meet
     x = whole.place("pelvis").copy() * [1, 0, 1]
     way = x[0] + np.vstack([np.zeros(3), np.cumsum(go[:-1], axis=0)]) - x
     whole.at += way[:, None]
     for p in whole.props.values():
         p["at"] = p["at"] + way
-    whole.down, whole.name = {s: np.array(v) for s, v in down.items()}, "sequence"
     return whole, meet
 
 
